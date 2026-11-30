@@ -118,6 +118,14 @@ npm run build && npm run start
 
 Buka http://localhost:3000 🎉
 
+Unit test untuk helper murni (rate limiter dan utilitas pencocokan):
+
+```bash
+npm test
+```
+
+Tes memakai `tsc` yang sudah ada di devDependencies dan `node --test`; tidak memerlukan Supabase, Ollama, maupun Gemini.
+
 ### 4. (Opsional) Seed data demo
 
 ```
