@@ -11,6 +11,7 @@
   },
   "include": [
     "src/lib/rate-limit.ts",
+    "src/lib/seed-access.ts",
     "src/lib/utils.ts",
     "tests/**/*.ts"
   ],

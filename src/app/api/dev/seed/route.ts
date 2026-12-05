@@ -4,12 +4,14 @@
 //
 // Cara pakai (dev):  buka http://localhost:3000/api/dev/seed?secret=<SEED_SECRET>
 // atau:              curl -X POST http://localhost:3000/api/dev/seed -H "x-seed-secret: <SEED_SECRET>"
+// Produksi:          hanya POST dengan header x-seed-secret (GET/?secret= ditolak 404).
 
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { processNewReport } from "@/lib/matching/run";
 import { addStatusHistory } from "@/lib/reports";
 import { aiEnabled } from "@/lib/ai";
+import { checkSeedAccess } from "@/lib/seed-access";
 
 export const maxDuration = 300;
 
@@ -59,19 +61,15 @@ export async function GET(request: NextRequest) {
 }
 
 async function handleSeed(request: NextRequest) {
-  const secret = process.env.SEED_SECRET;
-  const provided =
-    request.headers.get("x-seed-secret") ??
-    request.nextUrl.searchParams.get("secret");
-  const isDev = process.env.NODE_ENV === "development";
-  if (!isDev && (!secret || provided !== secret)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-  if (isDev && secret && provided !== secret) {
-    return NextResponse.json(
-      { error: "Sertakan ?secret=<SEED_SECRET> sesuai .env.local" },
-      { status: 403 },
-    );
+  const access = checkSeedAccess({
+    method: request.method,
+    isDev: process.env.NODE_ENV === "development",
+    configuredSecret: process.env.SEED_SECRET,
+    headerSecret: request.headers.get("x-seed-secret"),
+    querySecret: request.nextUrl.searchParams.get("secret"),
+  });
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   try {

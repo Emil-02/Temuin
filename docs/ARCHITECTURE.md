@@ -178,7 +178,7 @@ requireUser() → rateLimit() → validasi Zod → authz/ownership check
 | `/api/images?type=&id=` | GET | Authz per-request (pemilik / lawan match / admin) → redirect ke **signed URL** berumur 300 detik dari bucket privat |
 | `/api/messages/[conversationId]` | GET | Ambil pesan (dipolling client); hanya untuk partisipan conversation |
 | `/api/messages/[conversationId]` | POST | Kirim pesan (rate limit 30/menit) + notifikasi `NEW_MESSAGE` |
-| `/api/dev/seed?secret=` | GET/POST | Seed data demo melalui pipeline AI asli; dikunci `SEED_SECRET` |
+| `/api/dev/seed` | GET/POST (dev), POST + header `x-seed-secret` (produksi) | Seed data demo melalui pipeline AI asli; dikunci `SEED_SECRET` |
 
 ### 3.5 AI Layer
 

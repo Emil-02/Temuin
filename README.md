@@ -132,6 +132,12 @@ Tes memakai `tsc` yang sudah ada di devDependencies dan `node --test`; tidak mem
 http://localhost:3000/api/dev/seed?secret=<SEED_SECRET>
 ```
 
+Di produksi, endpoint ini hanya menerima `POST` dengan header (secret tidak boleh lewat URL agar tidak tercatat di log):
+
+```bash
+curl -X POST https://<domain>/api/dev/seed -H "x-seed-secret: <SEED_SECRET>"
+```
+
 Seed membuat 3 akun demo + 5 laporan yang diproses lewat **pipeline AI & matching engine asli** (bukan skor hard-code):
 
 | Akun | Password | Peran |
