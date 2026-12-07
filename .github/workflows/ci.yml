@@ -22,3 +22,43 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+
+  claim-journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start Supabase and apply the schema
+        run: |
+          stack="$RUNNER_TEMP/temuin-supabase"
+          mkdir "$stack"
+          supabase --workdir "$stack" init
+          supabase --workdir "$stack" start
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+            -v ON_ERROR_STOP=1 -f supabase/schema.sql \
+            -f supabase/migrations/0002_check_constraints.sql \
+            -f supabase/migrations/0003_ollama_provider.sql
+          supabase --workdir "$stack" status -o env > "$RUNNER_TEMP/temuin-supabase.env"
+          source "$RUNNER_TEMP/temuin-supabase.env"
+          {
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: temuin-claim-test
+          path: test-results/
+          if-no-files-found: ignore

@@ -165,6 +165,13 @@ Sari (penemu) ◄── Tinjau Verification Score ◄─────────
 4. Chat aman terbuka → atur serah terima.
 5. Sari klik **Konfirmasi Barang Diserahkan** → status **RETURNED** → cek **Impact**.
 
+## Pengujian
+
+Jalankan `npm test` untuk tes unit. Job **claim-journey** di GitHub Actions menjalankan
+Playwright dengan Supabase lokal dan data sintetis. Tes membuat dua akun, mengirim
+laporan hilang dan temuan, mengajukan serta menyetujui klaim, lalu memastikan chat
+tersedia. Ollama dan Gemini dinonaktifkan supaya hasil bisa diulang tanpa API key.
+
 ## 📂 Struktur Project
 
 ```
