@@ -38,11 +38,29 @@ jobs:
           version: latest
       - name: Start Supabase and apply the schema
         run: |
-          stack="$RUNNER_TEMP/temuin-supabase"
+          stack="$RUNNER_TEMP/temuin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          base_port=$((30000 + (GITHUB_RUN_ID % 1000) * 20))
           mkdir "$stack"
+          echo "TEMUIN_STACK_DIR=$stack" >> "$GITHUB_ENV"
           supabase --workdir "$stack" init
+          python3 - "$stack/supabase/config.toml" "$base_port" <<'PYTHON'
+          import re
+          import sys
+          from pathlib import Path
+
+          config = Path(sys.argv[1])
+          base = int(sys.argv[2])
+          contents = re.sub(
+              r"(?m)^(port|shadow_port|inspector_port) = 5432([0-9])$",
+              lambda match: f"{match[1]} = {base + int(match[2])}",
+              config.read_text(),
+          )
+          config.write_text(re.sub(
+              r"(?m)^inspector_port = 8083$", f"inspector_port = {base + 11}", contents
+          ))
+          PYTHON
           supabase --workdir "$stack" start
-          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+          psql "postgresql://postgres:postgres@127.0.0.1:$((base_port+2))/postgres" \
             -v ON_ERROR_STOP=1 -f supabase/schema.sql \
             -f supabase/migrations/0002_check_constraints.sql \
             -f supabase/migrations/0003_ollama_provider.sql
@@ -63,3 +81,6 @@ jobs:
           name: temuin-claim-test
           path: test-results/
           if-no-files-found: ignore
+      - name: Stop the local Supabase stack
+        if: always() && env.TEMUIN_STACK_DIR != ''
+        run: supabase --workdir "$TEMUIN_STACK_DIR" stop --no-backup

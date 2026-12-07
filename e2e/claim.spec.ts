@@ -42,7 +42,7 @@ async function report(page: Page, kind: "lost" | "found", item: string) {
 }
 
 test("laporan yang cocok dapat diklaim, diverifikasi, dan disetujui", async ({ page, browser }) => {
-  expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe("http://127.0.0.1:54321");
+  expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
 
   const id = randomUUID().slice(0, 8);
   const item = `Dompet Uji ${id}`;
