@@ -42,7 +42,7 @@ jobs:
           base_port=$((30000 + (GITHUB_RUN_ID % 1000) * 20))
           mkdir "$stack"
           echo "TEMUIN_STACK_DIR=$stack" >> "$GITHUB_ENV"
-          supabase --workdir "$stack" init
+          (cd "$stack" && supabase init)
           python3 - "$stack/supabase/config.toml" "$base_port" <<'PYTHON'
           import re
           import sys
@@ -59,12 +59,12 @@ jobs:
               r"(?m)^inspector_port = 8083$", f"inspector_port = {base + 11}", contents
           ))
           PYTHON
-          supabase --workdir "$stack" start
+          (cd "$stack" && supabase start)
           psql "postgresql://postgres:postgres@127.0.0.1:$((base_port+2))/postgres" \
             -v ON_ERROR_STOP=1 -f supabase/schema.sql \
             -f supabase/migrations/0002_check_constraints.sql \
             -f supabase/migrations/0003_ollama_provider.sql
-          supabase --workdir "$stack" status -o env > "$RUNNER_TEMP/temuin-supabase.env"
+          (cd "$stack" && supabase status -o env) > "$RUNNER_TEMP/temuin-supabase.env"
           source "$RUNNER_TEMP/temuin-supabase.env"
           {
             printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
@@ -83,4 +83,4 @@ jobs:
           if-no-files-found: ignore
       - name: Stop the local Supabase stack
         if: always() && env.TEMUIN_STACK_DIR != ''
-        run: supabase --workdir "$TEMUIN_STACK_DIR" stop --no-backup
+        run: cd "$TEMUIN_STACK_DIR" && supabase stop --no-backup
