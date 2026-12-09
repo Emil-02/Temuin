@@ -3,8 +3,8 @@
 Temuin tidak memiliki UI untuk mengelola admin (by design untuk MVP).
 Role admin diberikan langsung lewat database Supabase oleh operator project.
 
-Admin dapat mengakses halaman `/admin` (statistik, laporan terbaru, serta
-pengelolaan petugas pos & pos penyimpanan) dan melihat detail laporan/match
+Admin dapat mengakses halaman `/admin` (tab Dashboard statistik, Petugas, Pos,
+dan Aktivitas terbaru) dan melihat detail laporan/match
 milik user lain untuk keperluan moderasi.
 
 ## Menjadikan user sebagai admin
@@ -48,13 +48,13 @@ menerima titipan dari mahasiswa, memutuskan klaim, dan mencatat serah terima
 Butuh migration [`0004_officer_posts.sql`](../supabase/migrations/0004_officer_posts.sql).
 
 1. Petugas mendaftar dulu di Temuin dengan email kampus.
-2. Admin membuka **Admin → Petugas Pos**, mengetik email petugas, lalu klik
+2. Admin membuka **Admin → tab Petugas**, mengetik email petugas, lalu klik
    **Jadikan Petugas**. Petugas mendapat notifikasi dan menu **Pos Satpam**.
 3. Untuk mencabut, klik **Cabut** di daftar petugas (akun kembali menjadi
    pengguna biasa).
 
-Nama, keterangan lokasi, dan status aktif pos diatur di **Admin → Pos
-Penyimpanan**. Tiga pos awal bernama `Pos 1`–`Pos 3`; ganti dengan nama yang
+Nama, keterangan lokasi, dan status aktif pos diatur di **Admin → tab
+Pos**. Tiga pos awal bernama `Pos 1`–`Pos 3`; ganti dengan nama yang
 dikenal mahasiswa (mis. "Pos Gerbang Utama"). Pos nonaktif tidak bisa dipilih
 untuk titipan baru, tetapi barang yang sudah ada tetap tercatat.
 

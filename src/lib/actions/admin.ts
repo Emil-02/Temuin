@@ -24,7 +24,7 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
 }
 
 function refreshAdmin() {
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   revalidatePath("/petugas");
 }
 

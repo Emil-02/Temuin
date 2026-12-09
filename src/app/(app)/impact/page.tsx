@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth";
 import { categoryLabel } from "@/lib/constants";
 import { Card, PageHeader } from "@/components/ui";
+import { BarRow } from "@/components/stat-bars";
 
 export const metadata: Metadata = { title: "Impact" };
 
@@ -11,34 +12,6 @@ interface CategoryCount {
   key: string;
   label: string;
   count: number;
-}
-
-function BarRow({
-  label,
-  count,
-  max,
-  color,
-}: {
-  label: string;
-  count: number;
-  max: number;
-  color: string;
-}) {
-  const width = max > 0 ? Math.max(4, (count / max) * 100) : 0;
-  return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <p className="truncate text-sm font-medium text-slate-700">{label}</p>
-        <p className="shrink-0 text-xs font-bold text-slate-500">{count}</p>
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-        <div
-          className={`h-full rounded-full ${color}`}
-          style={{ width: `${width}%` }}
-        />
-      </div>
-    </div>
-  );
 }
 
 export default async function ImpactPage() {
