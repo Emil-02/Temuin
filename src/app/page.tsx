@@ -643,6 +643,12 @@ export default async function LandingPage() {
                 <Link href="/login" className="transition hover:text-slate-300">
                   Masuk
                 </Link>
+                <Link href="/privasi" className="transition hover:text-slate-300">
+                  Privasi
+                </Link>
+                <Link href="/ketentuan" className="transition hover:text-slate-300">
+                  Ketentuan
+                </Link>
               </div>
               <p className="text-xs text-slate-500">
                 © 2026 Temuin — dibuat untuk CREATHON 2026.

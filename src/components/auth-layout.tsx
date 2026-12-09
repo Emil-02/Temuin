@@ -85,6 +85,15 @@ export function AuthLayout({
           </p>
           {children}
         </div>
+        <p className="text-center text-xs text-slate-400">
+          <Link href="/privasi" className="hover:text-slate-600">
+            Kebijakan Privasi
+          </Link>
+          <span className="mx-2">·</span>
+          <Link href="/ketentuan" className="hover:text-slate-600">
+            Syarat Penggunaan
+          </Link>
+        </p>
       </section>
     </main>
   );

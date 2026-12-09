@@ -103,6 +103,11 @@ Isi `.env.local`:
 | `GEMINI_API_KEY` | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | 🔒 opsional, AI cadangan |
 | `GEMINI_MODEL` | opsional | default `gemini-flash-latest` |
 | `SEED_SECRET` | string bebas | mengunci endpoint seed |
+| `ALLOWED_EMAIL_DOMAINS` | opsional | mis. `unismuh.ac.id,student.unismuh.ac.id` — hanya email domain ini (dan subdomainnya) yang bisa mendaftar; kosong = semua |
+| `REQUIRE_EMAIL_VERIFICATION` | opsional | `true` = akun baru wajib memasukkan kode dari email (lihat di bawah) |
+| `NOMINATIM_URL` / `NOMINATIM_EMAIL` | opsional | layanan nama lokasi dari GPS; `off` untuk menonaktifkan |
+
+**Verifikasi email (OTP).** Layanan email bawaan Supabase hanya mengirim ke anggota tim project, jadi pasang SMTP sendiri dulu (mis. Gmail + App Password, atau SMTP kampus) di *Authentication → Emails → SMTP Settings*, aktifkan *Confirm email*, dan pastikan template *Confirm signup* memuat `{{ .Token }}`. Setelah itu set `REQUIRE_EMAIL_VERIFICATION=true`.
 
 > 💡 Tanpa AI sama sekali (Ollama tidak terjangkau & tanpa `GEMINI_API_KEY`) aplikasi tetap berjalan memakai fallback heuristik, tetapi isi otomatis dari foto tidak tersedia dan akurasi matching menurun.
 >
@@ -224,6 +229,7 @@ deploy/
 - ✅ Semua panggilan AI (Ollama & Gemini) dilakukan dari server; `GEMINI_API_KEY`, `OLLAMA_API_KEY` & `SUPABASE_SERVICE_ROLE_KEY` tidak pernah menyentuh browser.
 - ✅ Rate limiting pada login/register, pembuatan laporan, klaim, verifikasi, dan chat.
 - ✅ Validasi input server-side pada semua Server Action (termasuk rentang latitude/longitude) + CHECK constraint di database.
+- ✅ Pendaftaran bisa dibatasi ke email kampus + verifikasi kode OTP; persetujuan Kebijakan Privasi (`/privasi`) & Syarat Penggunaan (`/ketentuan`) dicatat (versi & waktu) di metadata akun.
 - ✅ Transisi status klaim memakai conditional guard di database — aman dari race condition / double-submit.
 
 ---

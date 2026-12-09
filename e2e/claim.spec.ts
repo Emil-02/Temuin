@@ -12,6 +12,7 @@ async function register(page: Page, name: string, email: string) {
   await page.getByLabel("Nama Lengkap").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(randomUUID());
+  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Buat Akun" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }

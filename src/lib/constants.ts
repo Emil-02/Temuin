@@ -8,6 +8,15 @@ import type {
 export const APP_NAME = "Temuin";
 export const APP_TAGLINE = "Yang Hilang, Bisa Ditemuin.";
 
+/** Versi Kebijakan Privasi & Syarat Penggunaan. Disimpan di metadata akun
+ *  saat pengguna menyetujuinya; ubah bila isi dokumen berubah. */
+export const LEGAL_VERSION = "2026-12-09";
+export const LEGAL_EFFECTIVE_DATE = "9 Desember 2026";
+export const DATA_CONTROLLER = {
+  name: "Emil Rahmat (pengembang Temuin)",
+  email: "105841119124@student.unismuh.ac.id",
+};
+
 export const CATEGORIES = [
   { value: "wallet", label: "Dompet" },
   { value: "phone", label: "Handphone / Smartphone" },

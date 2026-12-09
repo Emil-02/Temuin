@@ -11,6 +11,17 @@ export const registerSchema = z.object({
     .string()
     .min(8, "Password minimal 8 karakter")
     .max(72, "Password terlalu panjang"),
+  accept_terms: z.literal("on", {
+    error: "Anda perlu menyetujui Syarat Penggunaan & Kebijakan Privasi.",
+  }),
+});
+
+export const verifyEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Format email tidak valid"),
+  token: z
+    .string()
+    .trim()
+    .regex(/^\d{6,10}$/, "Masukkan kode angka dari email"),
 });
 
 export const loginSchema = z.object({

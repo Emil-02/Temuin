@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect } from "react";
+import { startTransition, useActionState, useEffect } from "react";
 import { toast } from "sonner";
-import { Button, FieldError, Input, Label } from "@/components/ui";
+import { Button, FieldError, Help, Input, Label } from "@/components/ui";
 import type { ActionResult } from "@/lib/types";
 
 type AuthAction = (
@@ -15,10 +15,15 @@ export function AuthForm({
   mode,
   action,
   next,
+  emailDomains,
+  emailPlaceholder,
 }: {
   mode: "login" | "register";
   action: AuthAction;
   next?: string;
+  /** Mis. "@unismuh.ac.id / @student.unismuh.ac.id" bila pendaftaran dibatasi. */
+  emailDomains?: string;
+  emailPlaceholder?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
 
@@ -26,8 +31,17 @@ export function AuthForm({
     if (state && !state.ok && state.error) toast.error(state.error);
   }, [state]);
 
+  // Submit manual: `<form action>` di React 19 mengosongkan semua kolom
+  // setelah action selesai, sehingga pengguna harus mengetik ulang saat
+  // server menolak (mis. email bukan domain kampus).
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+
   return (
-    <form action={formAction} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-4">
       {next && <input type="hidden" name="next" value={next} />}
       {mode === "register" && (
         <div>
@@ -43,15 +57,24 @@ export function AuthForm({
         </div>
       )}
       <div>
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">
+          {mode === "register" && emailDomains ? "Email kampus" : "Email"}
+        </Label>
         <Input
           id="email"
           name="email"
           type="email"
-          placeholder="nama@email.com"
+          placeholder={
+            mode === "register" && emailPlaceholder
+              ? emailPlaceholder
+              : "nama@email.com"
+          }
           autoComplete="email"
           required
         />
+        {mode === "register" && emailDomains && (
+          <Help>Hanya bisa memakai email {emailDomains}.</Help>
+        )}
         <FieldError error={state?.fieldErrors?.email} />
       </div>
       <div>
@@ -72,6 +95,39 @@ export function AuthForm({
         />
         <FieldError error={state?.fieldErrors?.password} />
       </div>
+
+      {mode === "register" && (
+        <div>
+          <label className="flex items-start gap-2.5 text-sm text-slate-600">
+            <input
+              type="checkbox"
+              name="accept_terms"
+              required
+              className="mt-0.5 size-4 shrink-0 rounded border-slate-300 accent-brand-600"
+            />
+            <span>
+              Saya menyetujui{" "}
+              <Link
+                href="/ketentuan"
+                target="_blank"
+                className="font-semibold text-brand-600 hover:text-brand-700"
+              >
+                Syarat Penggunaan
+              </Link>{" "}
+              dan{" "}
+              <Link
+                href="/privasi"
+                target="_blank"
+                className="font-semibold text-brand-600 hover:text-brand-700"
+              >
+                Kebijakan Privasi
+              </Link>
+              , termasuk pemrosesan data laporan oleh AI.
+            </span>
+          </label>
+          <FieldError error={state?.fieldErrors?.accept_terms} />
+        </div>
+      )}
 
       <Button type="submit" className="w-full" size="lg" loading={pending}>
         {pending
