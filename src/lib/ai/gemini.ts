@@ -2,7 +2,7 @@
 // GEMINI_API_KEY dibaca dari environment variable dan tidak pernah
 // dikirim ke browser. Semua fungsi mengembalikan null saat gagal.
 
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import { ApiError, GoogleGenAI, Type, type Schema } from "@google/genai";
 import { l2normalize } from "@/lib/utils";
 import type { AiImage, JsonSchema } from "./types";
 
@@ -31,6 +31,31 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
       setTimeout(() => reject(new Error("Gemini timeout")), ms),
     ),
   ]);
+}
+
+const RETRY_DELAY_MS = 2_000;
+
+/** Coba ulang sekali bila Gemini sedang overload (HTTP 500/503, sering di
+ *  free tier) selama sisa waktu masih cukup. 429 (kuota habis) tidak diulang
+ *  karena pasti gagal lagi. */
+async function callWithRetry<T>(
+  fn: () => Promise<T>,
+  timeoutMs: number,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  try {
+    return await withTimeout(fn(), timeoutMs);
+  } catch (err) {
+    if (
+      !(err instanceof ApiError) ||
+      (err.status !== 500 && err.status !== 503) ||
+      deadline - Date.now() < RETRY_DELAY_MS + 5_000
+    )
+      throw err;
+    console.warn(`[gemini] HTTP ${err.status}, mencoba ulang sekali`);
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    return withTimeout(fn(), deadline - Date.now());
+  }
 }
 
 const TYPE_MAP: Record<string, Type> = {
@@ -91,20 +116,21 @@ export async function geminiGenerateJson<T>(
         : []),
       { text: prompt },
     ];
-    const response = await withTimeout(
-      client().models.generateContent({
-        model: m,
-        contents: [{ role: "user", parts }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: toGeminiSchema(schema),
-          temperature: 0.1,
-          // Matikan thinking untuk kecepatan (didukung gemini-2.5-flash*)
-          ...(m.startsWith("gemini-2.5-flash")
-            ? { thinkingConfig: { thinkingBudget: 0 } }
-            : {}),
-        },
-      }),
+    const response = await callWithRetry(
+      () =>
+        client().models.generateContent({
+          model: m,
+          contents: [{ role: "user", parts }],
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: toGeminiSchema(schema),
+            temperature: 0.1,
+            // Matikan thinking untuk kecepatan (didukung gemini-2.5-flash*)
+            ...(m.startsWith("gemini-2.5-flash")
+              ? { thinkingConfig: { thinkingBudget: 0 } }
+              : {}),
+          },
+        }),
       opts.timeoutMs ?? 30_000,
     );
     const text = (response.text ?? "")
@@ -121,15 +147,16 @@ export async function geminiGenerateJson<T>(
 export async function geminiEmbed(text: string): Promise<number[] | null> {
   if (!geminiEnabled() || !text.trim()) return null;
   try {
-    const res = await withTimeout(
-      client().models.embedContent({
-        model: GEMINI_EMBEDDING_MODEL,
-        contents: [text.slice(0, 1800)],
-        config: {
-          taskType: "SEMANTIC_SIMILARITY",
-          outputDimensionality: EMBEDDING_DIM,
-        },
-      }),
+    const res = await callWithRetry(
+      () =>
+        client().models.embedContent({
+          model: GEMINI_EMBEDDING_MODEL,
+          contents: [text.slice(0, 1800)],
+          config: {
+            taskType: "SEMANTIC_SIMILARITY",
+            outputDimensionality: EMBEDDING_DIM,
+          },
+        }),
       30_000,
     );
     const values = res.embeddings?.[0]?.values;
