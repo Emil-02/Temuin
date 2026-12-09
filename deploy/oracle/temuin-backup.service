@@ -1,0 +1,22 @@
+# Backup harian Temuin. Pasang ke /etc/systemd/system/temuin-backup.service
+# (dijalankan oleh temuin-backup.timer).
+[Unit]
+Description=Temuin daily backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=temuin
+Group=temuin
+EnvironmentFile=/opt/temuin/shared/.env.production.local
+Environment=BACKUP_DIR=/var/backups/temuin
+WorkingDirectory=/opt/temuin/current
+ExecStart=/opt/temuin/current/deploy/oracle/backup.sh
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/temuin

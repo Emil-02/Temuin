@@ -1,0 +1,13 @@
+# Jalankan backup tiap hari pukul 03.00 WITA (19.00 UTC).
+# Pasang ke /etc/systemd/system/temuin-backup.timer lalu
+#   systemctl enable --now temuin-backup.timer
+[Unit]
+Description=Temuin daily backup timer
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

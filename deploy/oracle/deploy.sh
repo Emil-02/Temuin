@@ -67,6 +67,18 @@ if ! cmp -s "$DIR/deploy/oracle/nginx-temuin.conf" /etc/nginx/sites-available/te
   rm -f /etc/nginx/sites-enabled/default
   nginx -t -q && systemctl reload nginx
 fi
+install -d -o temuin -g temuin -m 700 /var/backups/temuin
+backup_changed=0
+for unit in temuin-backup.service temuin-backup.timer; do
+  if ! cmp -s "$DIR/deploy/oracle/$unit" "/etc/systemd/system/$unit"; then
+    install -m 644 "$DIR/deploy/oracle/$unit" "/etc/systemd/system/$unit"
+    backup_changed=1
+  fi
+done
+if [ "$backup_changed" = 1 ]; then
+  systemctl daemon-reload
+  systemctl enable --now temuin-backup.timer >/dev/null 2>&1
+fi
 
 PREV="$(readlink -f "$BASE/current" 2>/dev/null || true)"
 ln -sfn "$DIR" "$BASE/current.tmp" && mv -T "$BASE/current.tmp" "$BASE/current"
