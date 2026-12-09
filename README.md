@@ -165,6 +165,9 @@ Selain Vercel, Temuin bisa berjalan di VM Linux sendiri (`next start` di belakan
 | `nginx-temuin.conf` | Reverse proxy: batas upload 8MB, timeout 300 detik, `X-Forwarded-For` ditimpa agar IP tidak bisa dipalsukan |
 | `temuin.service` | Unit systemd: user `temuin`, restart otomatis, shutdown halus agar `after()` selesai |
 | `deploy.sh` | Upload commit → `npm ci` → `next build` di folder rilis baru → ganti symlink → cek kesehatan, otomatis rollback bila gagal |
+| `backup.sh`, `backup-data.mjs`, `temuin-backup.{service,timer}` | Backup harian 03.00 WITA ke `/var/backups/temuin`: `pg_dump` (bila `SUPABASE_DB_URL` diisi), ekspor JSON semua tabel + akun, dan salinan foto. Disimpan 14 hari |
+
+**Pemantauan:** workflow [`uptime.yml`](.github/workflows/uptime.yml) memanggil `/api/health` tiap 30 menit untuk setiap URL di repository variable `HEALTHCHECK_URLS`. Bila gagal, GitHub mengirim email ke pemilik repo. Query ke database sekaligus mencegah project Supabase free tier di-pause.
 
 Persiapan server sekali saja (Ubuntu ARM/x86): Node 22, `nginx`, user sistem `temuin`, buka port 80/443 di firewall cloud **dan** iptables, lalu buat `/opt/temuin/shared/.env.production.local` (isi seperti `.env.local`, `chmod 600`, pemilik `temuin`). Setelah itu:
 
