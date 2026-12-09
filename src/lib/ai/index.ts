@@ -63,9 +63,12 @@ async function generateJson<T>(
     markOllamaDown();
   }
   if (geminiEnabled()) {
+    // Latensi Gemini (terutama free tier) kadang melonjak 25-45 detik walau
+    // thinking minimal; 30 detik terlalu ketat. Tetap < 300 detik total
+    // pipeline di Vercel: 2 x 90 detik + embedding 30 detik.
     const value = await geminiGenerateJson<T>(prompt, schema, {
       image: opts.image,
-      timeoutMs: 30_000,
+      timeoutMs: opts.interactive ? 60_000 : 90_000,
     });
     if (value) return { value, provider: "gemini" };
   }
