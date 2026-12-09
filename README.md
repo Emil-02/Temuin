@@ -41,6 +41,7 @@ Setiap hari ribuan barang hilang — dompet, ponsel, kunci, dokumen penting. Gru
 | --- | --- |
 | 📝 Laporan Kehilangan & Penemuan | Form terstruktur + upload foto (bucket privat, signed URL) |
 | 📸 Isi Otomatis dari Foto | Cukup foto barang → AI mengisi nama, kategori, warna, merek, material, deskripsi & ciri khusus; user tinggal cek & koreksi. Foto wajib untuk laporan penemuan, dikompres di browser sebelum upload |
+| 📍 Lokasi & Waktu Otomatis | Tombol **Lokasi saya** mengisi nama tempat dari GPS (OpenStreetMap/Nominatim via proxy server + cache, butuh HTTPS); laporan penemuan otomatis berisi tanggal & jam saat ini. Semua tetap bisa diedit |
 | 🧠 Explainable Match Score | Skor per-komponen (deskripsi, atribut, lokasi, waktu, foto…) — bukan black box |
 | 🛡️ Verifikasi Klaim | 5 pertanyaan privat + _Verification Score_ dari AI, keputusan akhir di tangan penemu |
 | 💬 Pesan Real-time | Chat antar pihak setelah klaim disetujui |

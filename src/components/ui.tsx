@@ -172,10 +172,7 @@ export function Label({
 const FIELD_CLASS =
   "w-full rounded-xl border-0 bg-white px-3.5 py-3 text-sm text-slate-900 ring-1 ring-slate-200 placeholder:text-slate-400 transition-shadow focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500";
 
-export function Input({
-  className,
-  ...props
-}: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(FIELD_CLASS, className)} {...props} />;
 }
 

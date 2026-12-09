@@ -34,6 +34,7 @@ import {
   MAX_IMAGE_BYTES,
 } from "@/lib/constants";
 import { analyzeItemPhotoAction } from "@/lib/actions/ai";
+import { reverseGeocodeAction } from "@/lib/actions/geocode";
 import type { PhotoFormDraft } from "@/lib/ai";
 import { compressImage } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
@@ -110,6 +111,14 @@ export function ReportForm({
     null,
   );
   const [locating, setLocating] = useState(false);
+  const [locationName, setLocationName] = useState("");
+  // Nama lokasi terakhir yang diisi otomatis dari GPS; selama kolom masih
+  // berisi nilai ini, klik "Lokasi saya" berikutnya boleh menggantinya.
+  const [autoLocation, setAutoLocation] = useState<string | null>(null);
+  const locationNameRef = useRef("");
+  const autoLocationRef = useRef<string | null>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const analysisToken = useRef(0);
@@ -133,6 +142,24 @@ export function ReportForm({
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [preview]);
+
+  // Tanggal/jam dihitung di browser (zona waktu pengguna), bukan saat render
+  // server yang memakai UTC. Laporan temuan langsung terisi waktu sekarang;
+  // laporan kehilangan diisi sendiri karena hanya pemilik yang tahu kapan.
+  useEffect(() => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const date = dateRef.current;
+    if (date) {
+      date.max = today;
+      if (!isLost && !date.value) date.value = today;
+    }
+    const time = timeRef.current;
+    if (!isLost && time && !time.value) {
+      time.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+  }, [isLost]);
 
   // Server AI kampus bisa butuh 1-2 menit saat model baru dimuat.
   useEffect(() => {
@@ -250,27 +277,62 @@ export function ReportForm({
     startTransition(() => formAction(formData));
   }
 
+  function changeLocationName(value: string) {
+    locationNameRef.current = value;
+    setLocationName(value);
+  }
+
   function useMyLocation() {
+    if (!window.isSecureContext) {
+      toast.error(
+        "Lokasi otomatis hanya bisa dipakai lewat koneksi aman (HTTPS). Ketik nama lokasi manual.",
+      );
+      return;
+    }
     if (!navigator.geolocation) {
       toast.error("Browser tidak mendukung geolocation.");
       return;
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setCoords({ lat, lng });
+        const result = await reverseGeocodeAction(lat, lng).catch(() => null);
         setLocating(false);
-        toast.success("Koordinat lokasi ditambahkan.");
+        if (!result?.ok) {
+          toast.warning(
+            `Koordinat ditambahkan. ${result?.error ?? "Ketik nama lokasi manual."}`,
+          );
+          return;
+        }
+        const current = locationNameRef.current.trim();
+        if (current === "" || current === autoLocationRef.current) {
+          changeLocationName(result.name);
+          autoLocationRef.current = result.name;
+          setAutoLocation(result.name);
+          toast.success("Lokasi terisi otomatis. Ubah bila kurang tepat.");
+        } else {
+          toast.success(
+            "Koordinat ditambahkan. Nama lokasi yang Anda ketik tidak diubah.",
+          );
+        }
       },
-      () => {
+      (error) => {
         setLocating(false);
         toast.error(
-          "Tidak bisa mengambil lokasi. Isi nama lokasi saja — itu sudah cukup.",
+          error.code === error.PERMISSION_DENIED
+            ? "Izin lokasi ditolak. Aktifkan izin lokasi di browser, atau ketik nama lokasi manual."
+            : "Tidak bisa mengambil lokasi. Isi nama lokasi saja — itu sudah cukup.",
         );
       },
-      { enableHighAccuracy: true, timeout: 8000 },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );
   }
+
+  const locationIsAuto =
+    autoLocation !== null && locationName.trim() === autoLocation;
 
   const v = item.values;
   const aiClass = (key: ItemField) =>
@@ -278,12 +340,7 @@ export function ReportForm({
 
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-5">
-      <Card
-        className={cn(
-          "p-5 sm:p-6",
-          imageError && "ring-2 ring-rose-300",
-        )}
-      >
+      <Card className={cn("p-5 sm:p-6", imageError && "ring-2 ring-rose-300")}>
         <div id="photo-card" className="mb-4">
           <h2 className="text-sm font-bold tracking-wide text-slate-900 uppercase">
             Foto Barang{" "}
@@ -378,7 +435,9 @@ export function ReportForm({
                     disabled={pending}
                   >
                     <RefreshCw className="size-4" />
-                    {aiStatus?.kind === "error" ? "Coba lagi" : "Analisis ulang"}
+                    {aiStatus?.kind === "error"
+                      ? "Coba lagi"
+                      : "Analisis ulang"}
                   </Button>
                 )}
                 <Button
@@ -641,8 +700,13 @@ export function ReportForm({
               <Input
                 id="location_name"
                 name="location_name"
+                value={locationName}
+                onChange={(e) => changeLocationName(e.target.value)}
                 placeholder="Contoh: Food court Mall Panakkukang, Makassar"
-                className="flex-1"
+                className={cn(
+                  "flex-1",
+                  locationIsAuto && "bg-brand-50/40 ring-brand-300",
+                )}
                 required
               />
               <Button
@@ -650,12 +714,26 @@ export function ReportForm({
                 variant="secondary"
                 onClick={useMyLocation}
                 loading={locating}
-                title="Tambahkan koordinat GPS dari perangkat"
+                aria-label="Lokasi saya"
+                title="Isi nama lokasi & koordinat GPS dari perangkat"
               >
                 <LocateFixed className="size-4" />
                 <span className="hidden sm:inline">Lokasi saya</span>
               </Button>
             </div>
+            {locationIsAuto && (
+              <Help>
+                Terisi otomatis dari GPS — ubah bila kurang tepat. Data peta ©{" "}
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-slate-600"
+                >
+                  OpenStreetMap contributors
+                </a>
+              </Help>
+            )}
             {coords && (
               <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
                 <LocateFixed className="size-3" />
@@ -679,10 +757,10 @@ export function ReportForm({
               {isLost ? "Tanggal kehilangan" : "Tanggal ditemukan"}
             </Label>
             <Input
+              ref={dateRef}
               id={isLost ? "lost_date" : "found_date"}
               name={isLost ? "lost_date" : "found_date"}
               type="date"
-              max={new Date().toISOString().slice(0, 10)}
               required
             />
             <FieldError error={isLost ? err.lost_date : err.found_date} />
@@ -692,12 +770,19 @@ export function ReportForm({
               {isLost ? "Perkiraan waktu" : "Waktu ditemukan"}
             </Label>
             <Input
+              ref={timeRef}
               id={isLost ? "lost_time" : "found_time"}
               name={isLost ? "lost_time" : "found_time"}
               type="time"
             />
             <FieldError error={isLost ? err.lost_time : err.found_time} />
           </div>
+          {!isLost && (
+            <p className="-mt-2 text-xs text-slate-400 sm:col-span-2">
+              Tanggal &amp; waktu terisi otomatis saat ini — ubah bila barang
+              ditemukan lebih awal.
+            </p>
+          )}
         </div>
       </Card>
 
