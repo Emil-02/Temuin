@@ -50,24 +50,71 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = () => setMobileOpen(false);
 
-  const nav: NavItem[] = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    ...(isStaff
-      ? [{ href: "/petugas", label: "Pos Satpam", icon: Warehouse }]
-      : []),
-    { href: "/reports", label: "Laporan Saya", icon: FileSearch },
-    { href: "/matches", label: "Matches", icon: Sparkles },
-    { href: "/claims", label: "Klaim", icon: ShieldCheck },
-    {
-      href: "/notifications",
-      label: "Notifikasi",
-      icon: Bell,
-      badge: unreadCount,
-    },
-    { href: "/impact", label: "Impact", icon: TrendingUp },
-    { href: "/profile", label: "Profil", icon: UserRound },
-  ];
-  if (isAdmin) nav.push({ href: "/admin", label: "Admin", icon: ShieldCheck });
+  // Admin & petugas hanya melihat menu kerja mereka; mahasiswa menu lengkap.
+  const role = isAdmin ? "admin" : isStaff ? "officer" : "user";
+  const home =
+    role === "admin"
+      ? "/admin"
+      : role === "officer"
+        ? "/petugas"
+        : "/dashboard";
+  const notificationsItem: NavItem = {
+    href: "/notifications",
+    label: "Notifikasi",
+    icon: Bell,
+    badge: unreadCount,
+  };
+  const profileItem: NavItem = {
+    href: "/profile",
+    label: "Profil",
+    icon: UserRound,
+  };
+  const postItem: NavItem = {
+    href: "/petugas",
+    label: "Pos Satpam",
+    icon: Warehouse,
+  };
+  const nav: NavItem[] =
+    role === "admin"
+      ? [
+          { href: "/admin", label: "Admin", icon: ShieldCheck },
+          postItem,
+          notificationsItem,
+          profileItem,
+        ]
+      : role === "officer"
+        ? [postItem, notificationsItem, profileItem]
+        : [
+            { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+            { href: "/reports", label: "Laporan Saya", icon: FileSearch },
+            { href: "/matches", label: "Matches", icon: Sparkles },
+            { href: "/claims", label: "Klaim", icon: ShieldCheck },
+            notificationsItem,
+            { href: "/impact", label: "Impact", icon: TrendingUp },
+            profileItem,
+          ];
+  const bottomNav: NavItem[] =
+    role === "admin"
+      ? [
+          { href: "/admin", label: "Admin", icon: ShieldCheck },
+          { href: "/petugas", label: "Pos", icon: Warehouse },
+          { href: "/notifications", label: "Notifikasi", icon: Bell },
+          profileItem,
+        ]
+      : role === "officer"
+        ? [
+            { href: "/petugas", label: "Pos", icon: Warehouse },
+            { href: "/report/found", label: "Catat", icon: HandHeart },
+            { href: "/notifications", label: "Notifikasi", icon: Bell },
+            profileItem,
+          ]
+        : [
+            { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+            { href: "/reports", label: "Laporan", icon: FileSearch },
+            { href: "/matches", label: "Matches", icon: Sparkles },
+            { href: "/claims", label: "Klaim", icon: ShieldCheck },
+            profileItem,
+          ];
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -75,29 +122,31 @@ export function AppShell({
   const sidebarContent = (
     <>
       <div className="flex h-16 items-center px-5">
-        <Link href="/dashboard">
+        <Link href={home}>
           <Logo />
         </Link>
       </div>
 
-      <div className="space-y-2 px-4 pb-4">
-        <Link
-          href="/report/lost"
-          onClick={closeMobile}
-          className="flex items-center gap-2.5 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
-        >
-          <PackageSearch className="size-4.5" />
-          Saya Kehilangan Barang
-        </Link>
-        <Link
-          href="/report/found"
-          onClick={closeMobile}
-          className="flex items-center gap-2.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-sm font-semibold text-amber-950 shadow-sm transition hover:bg-amber-300"
-        >
-          <HandHeart className="size-4.5" />
-          Saya Menemukan Barang
-        </Link>
-      </div>
+      {role === "user" && (
+        <div className="space-y-2 px-4 pb-4">
+          <Link
+            href="/report/lost"
+            onClick={closeMobile}
+            className="flex items-center gap-2.5 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <PackageSearch className="size-4.5" />
+            Saya Kehilangan Barang
+          </Link>
+          <Link
+            href="/report/found"
+            onClick={closeMobile}
+            className="flex items-center gap-2.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-sm font-semibold text-amber-950 shadow-sm transition hover:bg-amber-300"
+          >
+            <HandHeart className="size-4.5" />
+            Saya Menemukan Barang
+          </Link>
+        </div>
+      )}
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-4">
         {nav.map((item) => (
@@ -192,7 +241,7 @@ export function AppShell({
           >
             <Menu className="size-5" />
           </button>
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href={home} className="flex items-center gap-2">
             <LogoMark className="size-7" />
             <span className="text-base font-extrabold tracking-tight text-slate-900">
               temuin<span className="text-amber-400">.</span>
@@ -220,16 +269,13 @@ export function AppShell({
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           aria-label="Navigasi utama"
         >
-          <div className="mx-auto grid h-16 max-w-md grid-cols-5">
-            {[
-              { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-              { href: "/reports", label: "Laporan", icon: FileSearch },
-              isStaff
-                ? { href: "/petugas", label: "Pos", icon: Warehouse }
-                : { href: "/matches", label: "Matches", icon: Sparkles },
-              { href: "/claims", label: "Klaim", icon: ShieldCheck },
-              { href: "/profile", label: "Profil", icon: UserRound },
-            ].map((item) => (
+          <div
+            className={cn(
+              "mx-auto grid h-16 max-w-md",
+              bottomNav.length === 4 ? "grid-cols-4" : "grid-cols-5",
+            )}
+          >
+            {bottomNav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

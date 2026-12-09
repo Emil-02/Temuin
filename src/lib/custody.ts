@@ -14,6 +14,15 @@ export function isStaff(role: UserRole | null | undefined): boolean {
   return role === "officer" || role === "admin";
 }
 
+/** Halaman awal untuk admin/petugas; null untuk mahasiswa (dashboard). */
+export function staffHomePath(
+  role: UserRole | null | undefined,
+): "/admin" | "/petugas" | null {
+  if (role === "admin") return "/admin";
+  if (role === "officer") return "/petugas";
+  return null;
+}
+
 /** Siapa yang bertindak sebagai "pihak penemu" (menilai klaim, menyerahkan
  *  barang): penemu sendiri, atau — bila barang sudah di pos — petugas. */
 export function canActAsFinder(

@@ -33,7 +33,10 @@ export function AuthForm({
 
   // Submit manual: `<form action>` di React 19 mengosongkan semua kolom
   // setelah action selesai, sehingga pengguna harus mengetik ulang saat
-  // server menolak (mis. email bukan domain kampus).
+  // server menolak (mis. email bukan domain kampus). `action` tetap dipasang
+  // agar form yang dikirim sebelum JavaScript siap tetap POST ke server
+  // action (bukan GET yang membawa password di URL); onSubmit yang
+  // memanggil preventDefault membuat React melewati action bawaan itu.
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -41,7 +44,7 @@ export function AuthForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form action={formAction} onSubmit={onSubmit} className="space-y-4">
       {next && <input type="hidden" name="next" value={next} />}
       {mode === "register" && (
         <div>

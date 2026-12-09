@@ -11,6 +11,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getProfile, requireUser } from "@/lib/auth";
+import { staffHomePath } from "@/lib/custody";
+import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getMatchesForUser } from "@/lib/matches";
 import { getClaimsForUser } from "@/lib/claims";
@@ -56,6 +58,9 @@ function StatCard({
 export default async function DashboardPage() {
   const user = await requireUser();
   const profile = await getProfile(user.id);
+  // Admin & petugas punya halaman kerja sendiri (menu disederhanakan).
+  const staffHome = staffHomePath(profile?.role);
+  if (staffHome) redirect(staffHome);
   const db = supabaseAdmin();
 
   const [lostRes, foundRes, matches, claims, notificationsRes] =

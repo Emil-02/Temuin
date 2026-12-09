@@ -27,7 +27,8 @@ function useToastResult(state: ActionResult | null) {
   }, [state, router]);
 }
 
-/** Submit manual agar isian tidak dikosongkan saat server menolak. */
+/** Submit manual agar isian tidak dikosongkan saat server menolak. Form
+ *  juga memasang `action` supaya tetap POST bila dikirim sebelum hidrasi. */
 function submitWith(formAction: (payload: FormData) => void) {
   return (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -40,7 +41,11 @@ export function AddOfficerForm() {
   const [state, formAction, pending] = useActionState(addOfficerAction, null);
   useToastResult(state);
   return (
-    <form onSubmit={submitWith(formAction)} className="flex flex-wrap gap-2">
+    <form
+      action={formAction}
+      onSubmit={submitWith(formAction)}
+      className="flex flex-wrap gap-2"
+    >
       <div className="min-w-56 flex-1">
         <Input
           name="email"
@@ -139,6 +144,7 @@ export function PostEditor({ post }: { post: Post }) {
   useToastResult(state);
   return (
     <form
+      action={formAction}
       onSubmit={submitWith(formAction)}
       className="flex flex-wrap items-start gap-2 py-3"
     >
@@ -161,6 +167,7 @@ export function AddPostForm() {
   return (
     <form
       ref={formRef}
+      action={formAction}
       onSubmit={submitWith(formAction)}
       className="flex flex-wrap items-start gap-2 pt-3"
     >
