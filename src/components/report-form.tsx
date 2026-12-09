@@ -294,38 +294,55 @@ export function ReportForm({
       return;
     }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setCoords({ lat, lng });
-        const result = await reverseGeocodeAction(lat, lng).catch(() => null);
-        setLocating(false);
-        if (!result?.ok) {
-          toast.warning(
-            `Koordinat ditambahkan. ${result?.error ?? "Ketik nama lokasi manual."}`,
-          );
-          return;
-        }
-        const current = locationNameRef.current.trim();
-        if (current === "" || current === autoLocationRef.current) {
-          changeLocationName(result.name);
-          autoLocationRef.current = result.name;
-          setAutoLocation(result.name);
-          toast.success("Lokasi terisi otomatis. Ubah bila kurang tepat.");
-        } else {
-          toast.success(
-            "Koordinat ditambahkan. Nama lokasi yang Anda ketik tidak diubah.",
-          );
-        }
-      },
-      (error) => {
-        setLocating(false);
-        toast.error(
-          error.code === error.PERMISSION_DENIED
-            ? "Izin lokasi ditolak. Aktifkan izin lokasi di browser, atau ketik nama lokasi manual."
-            : "Tidak bisa mengambil lokasi. Isi nama lokasi saja — itu sudah cukup.",
+
+    const onPosition = async (pos: GeolocationPosition) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      setCoords({ lat, lng });
+      const result = await reverseGeocodeAction(lat, lng).catch(() => null);
+      setLocating(false);
+      if (!result?.ok) {
+        toast.warning(
+          `Koordinat ditambahkan. ${result?.error ?? "Ketik nama lokasi manual."}`,
         );
+        return;
+      }
+      const current = locationNameRef.current.trim();
+      if (current === "" || current === autoLocationRef.current) {
+        changeLocationName(result.name);
+        autoLocationRef.current = result.name;
+        setAutoLocation(result.name);
+        toast.success("Lokasi terisi otomatis. Ubah bila kurang tepat.");
+      } else {
+        toast.success(
+          "Koordinat ditambahkan. Nama lokasi yang Anda ketik tidak diubah.",
+        );
+      }
+    };
+
+    const onFinalError = (error: GeolocationPositionError) => {
+      setLocating(false);
+      toast.error(
+        error.code === error.PERMISSION_DENIED
+          ? "Izin lokasi ditolak. Aktifkan izin lokasi di browser, atau ketik nama lokasi manual."
+          : error.code === error.TIMEOUT
+            ? "Pencarian lokasi terlalu lama. Pastikan GPS/lokasi perangkat aktif, atau ketik nama lokasi manual."
+            : "Perangkat tidak bisa menentukan lokasi (umum di laptop tanpa GPS). Aktifkan GPS/Wi-Fi, atau ketik nama lokasi manual.",
+      );
+    };
+
+    // GPS akurasi tinggi dulu (HP). Bila gagal karena posisi tak tersedia atau
+    // timeout (sering di laptop tanpa GPS), coba sekali lagi dengan lokasi
+    // perkiraan dari Wi-Fi/jaringan.
+    navigator.geolocation.getCurrentPosition(
+      onPosition,
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) return onFinalError(error);
+        navigator.geolocation.getCurrentPosition(onPosition, onFinalError, {
+          enableHighAccuracy: false,
+          timeout: 15_000,
+          maximumAge: 5 * 60_000,
+        });
       },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );
