@@ -148,6 +148,25 @@ Seed membuat 3 akun demo + 5 laporan yang diproses lewat **pipeline AI & matchin
 
 Skenario utama ditargetkan menghasilkan **HIGH MATCH (±90%)**; laporan negatif membuktikan sistem tidak selalu memberi skor tinggi.
 
+### 5. (Opsional) Self-host di VM (mis. Oracle Cloud)
+
+Selain Vercel, Temuin bisa berjalan di VM Linux sendiri (`next start` di belakang nginx), tanpa batas durasi 300 detik dan dengan rate limiter yang konsisten karena hanya satu proses. Berkasnya ada di [`deploy/oracle/`](deploy/oracle/):
+
+| Berkas | Isi |
+| --- | --- |
+| `nginx-temuin.conf` | Reverse proxy: batas upload 8MB, timeout 300 detik, `X-Forwarded-For` ditimpa agar IP tidak bisa dipalsukan |
+| `temuin.service` | Unit systemd: user `temuin`, restart otomatis, shutdown halus agar `after()` selesai |
+| `deploy.sh` | Upload commit → `npm ci` → `next build` di folder rilis baru → ganti symlink → cek kesehatan, otomatis rollback bila gagal |
+
+Persiapan server sekali saja (Ubuntu ARM/x86): Node 22, `nginx`, user sistem `temuin`, buka port 80/443 di firewall cloud **dan** iptables, lalu buat `/opt/temuin/shared/.env.production.local` (isi seperti `.env.local`, `chmod 600`, pemilik `temuin`). Setelah itu:
+
+```bash
+deploy/oracle/deploy.sh          # deploy HEAD ke alias SSH "temuin-oracle"
+DEPLOY_HOST=user@ip deploy/oracle/deploy.sh <commit>
+```
+
+HTTPS: arahkan domain ke IP server, lalu `sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d <domain>`. Tambahkan juga URL domain itu di Supabase → Authentication → URL Configuration.
+
 ## 🎬 Alur Demo Kompetisi
 
 ```
@@ -193,6 +212,8 @@ supabase/
 docs/
 ├── ARCHITECTURE.md      # Arsitektur & flow sistem (diagram lengkap)
 └── ADMIN_SETUP.md       # Cara mengelola role admin
+deploy/
+└── oracle/              # Self-host di VM: nginx, systemd, skrip deploy
 ```
 
 ## 🔒 Keamanan & Privasi

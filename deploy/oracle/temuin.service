@@ -1,0 +1,28 @@
+# systemd unit untuk Temuin. Pasang ke /etc/systemd/system/temuin.service.
+[Unit]
+Description=Temuin (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=temuin
+Group=temuin
+WorkingDirectory=/opt/temuin/current
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+# Beri waktu request berjalan & callback after() (pipeline AI) selesai.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/temuin
+
+[Install]
+WantedBy=multi-user.target
