@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
-import type { Profile } from "./types";
+import type { Profile, UserRole } from "./types";
 
 export interface SessionUser {
   id: string;
@@ -42,4 +42,14 @@ export async function requireAdmin(): Promise<SessionUser> {
   const profile = await getProfile(user.id);
   if (profile?.role !== "admin") redirect("/dashboard");
   return user;
+}
+
+/** Petugas pos atau admin. */
+export async function requireStaff(): Promise<
+  SessionUser & { role: UserRole }
+> {
+  const user = await requireUser();
+  const role = (await getProfile(user.id))?.role;
+  if (role !== "officer" && role !== "admin") redirect("/dashboard");
+  return { ...user, role };
 }

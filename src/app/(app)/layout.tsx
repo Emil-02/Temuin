@@ -2,6 +2,7 @@ import { requireUser, getProfile } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logoutAction } from "@/lib/actions/auth";
 import { AppShell } from "@/components/app-shell";
+import { isStaff } from "@/lib/custody";
 
 export default async function AppLayout({
   children,
@@ -22,6 +23,7 @@ export default async function AppLayout({
       name={profile?.full_name || user.email.split("@")[0]}
       email={user.email}
       isAdmin={profile?.role === "admin"}
+      isStaff={isStaff(profile?.role)}
       unreadCount={count ?? 0}
       onLogout={logoutAction}
     >

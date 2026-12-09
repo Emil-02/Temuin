@@ -63,6 +63,11 @@ export default function PrivacyPage() {
             disetujui, serta notifikasi di dalam aplikasi.
           </li>
           <li>
+            <strong>Bukti serah terima di pos satpam:</strong> nama pengambil
+            sesuai KTM/KTP, 4 karakter terakhir NIM/nomor KTP (bukan nomor
+            lengkap), petugas yang menyerahkan, dan waktunya.
+          </li>
+          <li>
             <strong>Data teknis:</strong> cookie sesi login dan alamat IP yang
             dipakai sementara untuk membatasi percobaan login/pendaftaran.
           </li>
@@ -131,6 +136,12 @@ export default function PrivacyPage() {
           <li>
             Nama Anda terlihat oleh pihak lain dalam klaim dan chat. Email Anda
             tidak ditampilkan kepada pengguna lain.
+          </li>
+          <li>
+            <strong>Petugas pos satpam</strong> yang ditunjuk pengelola dapat
+            melihat detail barang yang dititipkan atau disimpan di pos —
+            termasuk info rahasia verifikasi dan jawaban pengklaim — karena
+            petugas yang menilai klaim dan menyerahkan barang tersebut.
           </li>
           <li>
             Pengelola Temuin dapat mengakses data untuk moderasi, penanganan

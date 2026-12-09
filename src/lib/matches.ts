@@ -1,14 +1,17 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/auth";
-import type { FoundReport, LostReport, Match } from "@/lib/types";
+import { isStaff } from "@/lib/custody";
+import type { FoundReport, LostReport, Match, UserRole } from "@/lib/types";
 
-export type MatchRole = "owner" | "finder" | "admin";
+export type MatchRole = "owner" | "finder" | "officer" | "admin";
 
 export interface MatchContext {
   match: Match;
   lost: LostReport;
   found: FoundReport;
   role: MatchRole;
+  /** Peran akun yang sedang melihat (user/officer/admin). */
+  userRole: UserRole;
 }
 
 /** Ambil match + kedua laporan, dengan authorization berbasis peran. */
@@ -41,16 +44,17 @@ export async function getMatchForUser(
   const lost = lostRaw as LostReport;
   const found = foundRaw as FoundReport;
 
+  const profile = await getProfile(userId);
+  const userRole: UserRole = profile?.role ?? "user";
+
   let role: MatchRole | null = null;
   if (lost.user_id === userId) role = "owner";
   else if (found.user_id === userId) role = "finder";
-  else {
-    const profile = await getProfile(userId);
-    if (profile?.role === "admin") role = "admin";
-  }
+  else if (userRole === "admin") role = "admin";
+  else if (isStaff(userRole) && found.custody === "POST") role = "officer";
   if (!role) return null;
 
-  return { match, lost, found, role };
+  return { match, lost, found, role, userRole };
 }
 
 /** Semua match yang melibatkan laporan milik user. */

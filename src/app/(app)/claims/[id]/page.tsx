@@ -12,11 +12,13 @@ import {
   Minus,
   ShieldCheck,
   Sparkles,
+  Warehouse,
   X,
   XCircle,
 } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { getProfile, requireUser } from "@/lib/auth";
 import { getClaimForUser } from "@/lib/claims";
+import { getPost } from "@/lib/posts";
 import {
   buildVerificationQuestions,
   verificationRecommendation,
@@ -36,6 +38,7 @@ import {
   CompleteClaimButton,
   FinderDecisionPanel,
   MarkHandoverButton,
+  PostHandoverForm,
   VerificationForm,
 } from "@/components/claim-panels";
 
@@ -49,12 +52,18 @@ const CLAIM_PIPELINE: ClaimStatus[] = [
   "COMPLETED",
 ];
 
-function ClaimStepper({ status }: { status: ClaimStatus }) {
+function ClaimStepper({
+  status,
+  decider,
+}: {
+  status: ClaimStatus;
+  decider: string;
+}) {
   if (status === "REJECTED") {
     return (
       <div className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 ring-1 ring-rose-200">
         <XCircle className="size-4.5" />
-        Klaim ditolak oleh penemu
+        Klaim ditolak oleh {decider}
       </div>
     );
   }
@@ -160,6 +169,22 @@ export default async function ClaimDetailPage({
   const recommendation =
     score !== null ? verificationRecommendation(score) : null;
 
+  const atPost = found.custody === "POST";
+  const [post, claimant, decider, handoverOfficer] = await Promise.all([
+    atPost ? getPost(found.post_id) : Promise.resolve(null),
+    atPost && isFinder ? getProfile(claim.claimant_id) : Promise.resolve(null),
+    atPost && claim.decided_by
+      ? getProfile(claim.decided_by)
+      : Promise.resolve(null),
+    atPost && claim.handover_by
+      ? getProfile(claim.handover_by)
+      : Promise.resolve(null),
+  ]);
+  const postLabel = post
+    ? `${post.name}${post.location_hint ? ` (${post.location_hint})` : ""}`
+    : "pos petugas";
+  const finderLabel = atPost ? "petugas pos" : "penemu";
+
   return (
     <div className="space-y-6 animate-fade-up">
       <PageHeader
@@ -167,13 +192,15 @@ export default async function ClaimDetailPage({
         description={
           isClaimant
             ? `Klaim Anda atas "${lost.item_name}"`
-            : `Klaim atas barang temuan Anda: "${found.item_name}"`
+            : atPost
+              ? `Klaim atas barang di ${post?.name ?? "pos"}: "${found.item_name}"`
+              : `Klaim atas barang temuan Anda: "${found.item_name}"`
         }
         action={<ClaimStatusBadge status={claim.status} />}
       />
 
       <Card className="p-5 sm:p-6">
-        <ClaimStepper status={claim.status} />
+        <ClaimStepper status={claim.status} decider={finderLabel} />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -186,9 +213,9 @@ export default async function ClaimDetailPage({
                 Verifikasi Kepemilikan
               </h2>
               <p className="mt-1 mb-5 text-xs leading-relaxed text-slate-500">
-                Jawab beberapa pertanyaan untuk membantu memastikan bahwa
-                barang ini benar-benar milikmu. Jawabanmu hanya digunakan
-                untuk proses verifikasi.
+                Jawab beberapa pertanyaan untuk membantu memastikan bahwa barang
+                ini benar-benar milikmu. Jawabanmu hanya digunakan untuk proses
+                verifikasi.
               </p>
               <VerificationForm claimId={claim.id} questions={questions} />
             </Card>
@@ -214,8 +241,7 @@ export default async function ClaimDetailPage({
                   Hasil Verifikasi
                 </h2>
                 <Badge className="bg-slate-100 text-slate-500 ring-slate-200">
-                  dievaluasi{" "}
-                  {aiSourceLabel(verification.evaluated_by)}
+                  dievaluasi {aiSourceLabel(verification.evaluated_by)}
                 </Badge>
               </div>
 
@@ -273,7 +299,9 @@ export default async function ClaimDetailPage({
             <Card className="border-l-4 border-l-amber-400 p-5">
               <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Lock className="size-4 text-amber-500" />
-                Info Verifikasi Privat Anda
+                {atPost
+                  ? "Info Verifikasi Privat (dari penemu)"
+                  : "Info Verifikasi Privat Anda"}
               </p>
               <p className="mt-2 text-sm text-slate-600">
                 {found.private_verification_info}
@@ -295,6 +323,20 @@ export default async function ClaimDetailPage({
                 Klaim selesai dan status laporan menjadi RETURNED. Terima kasih
                 telah menggunakan Temuin.
               </p>
+              {atPost && claim.handed_over_at && (
+                <p className="mt-3 text-xs text-emerald-800">
+                  Diambil di {post?.name ?? "pos"} ·{" "}
+                  {formatDateTime(claim.handed_over_at)}
+                  {isFinder && claim.handover_recipient_name && (
+                    <>
+                      <br />
+                      Pengambil: {claim.handover_recipient_name} (ID ••••
+                      {claim.handover_id_last4}) · Petugas:{" "}
+                      {handoverOfficer?.full_name ?? "-"}
+                    </>
+                  )}
+                </p>
+              )}
             </Card>
           )}
           {claim.status === "REJECTED" && (
@@ -302,8 +344,8 @@ export default async function ClaimDetailPage({
               <h3 className="text-sm font-bold text-rose-900">Klaim Ditolak</h3>
               <p className="mt-1 text-sm text-rose-700">
                 {claim.finder_note
-                  ? `Catatan penemu: ${claim.finder_note}`
-                  : "Penemu menilai bukti kepemilikan belum meyakinkan."}
+                  ? `Catatan ${finderLabel}: ${claim.finder_note}`
+                  : `${atPost ? "Petugas" : "Penemu"} menilai bukti kepemilikan belum meyakinkan.`}
               </p>
               {isClaimant && (
                 <p className="mt-2 text-xs leading-relaxed text-rose-600">
@@ -349,9 +391,45 @@ export default async function ClaimDetailPage({
             </Card>
           )}
 
-          {/* Keputusan penemu */}
+          {/* Keputusan penemu / petugas */}
           {isFinder && claim.status === "UNDER_VERIFICATION" && (
-            <FinderDecisionPanel claimId={claim.id} />
+            <FinderDecisionPanel claimId={claim.id} asOfficer={atPost} />
+          )}
+          {atPost && isFinder && claim.decided_by && (
+            <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500 ring-1 ring-slate-100">
+              Diputuskan oleh{" "}
+              <strong className="text-slate-700">
+                {decider?.full_name ?? "petugas"}
+              </strong>
+              {claim.decided_at && ` · ${formatDateTime(claim.decided_at)}`}
+            </p>
+          )}
+
+          {/* Barang di pos: pemilik mengambil langsung, petugas mencatat */}
+          {atPost && ["APPROVED", "HANDOVER"].includes(claim.status) && (
+            <>
+              {isClaimant && (
+                <Card className="border-l-4 border-l-emerald-400 p-5">
+                  <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-slate-900 uppercase">
+                    <Warehouse className="size-4 text-emerald-600" />
+                    Ambil di Pos
+                  </h3>
+                  <p className="mt-2 text-sm font-semibold text-slate-900">
+                    {postLabel}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Bawa KTM/KTP. Petugas akan mencocokkan nama Anda dengan akun
+                    pengklaim sebelum menyerahkan barang.
+                  </p>
+                </Card>
+              )}
+              {isFinder && (
+                <PostHandoverForm
+                  claimId={claim.id}
+                  claimantName={claimant?.full_name ?? ""}
+                />
+              )}
+            </>
           )}
 
           {/* Secure communication */}
@@ -377,21 +455,23 @@ export default async function ClaimDetailPage({
             )}
 
           {/* Aksi tahap handover */}
-          {claim.status === "APPROVED" && (
+          {!atPost && claim.status === "APPROVED" && (
             <div className="space-y-2">
               <MarkHandoverButton claimId={claim.id} />
               {isFinder && <CompleteClaimButton claimId={claim.id} />}
             </div>
           )}
-          {claim.status === "HANDOVER" && isFinder && (
+          {!atPost && claim.status === "HANDOVER" && isFinder && (
             <CompleteClaimButton claimId={claim.id} />
           )}
-          {["APPROVED", "HANDOVER"].includes(claim.status) && isClaimant && (
-            <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500 ring-1 ring-slate-100">
-              Setelah barang diterima, penemu akan mengonfirmasi penyerahan dan
-              status berubah menjadi RETURNED.
-            </p>
-          )}
+          {!atPost &&
+            ["APPROVED", "HANDOVER"].includes(claim.status) &&
+            isClaimant && (
+              <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500 ring-1 ring-slate-100">
+                Setelah barang diterima, penemu akan mengonfirmasi penyerahan
+                dan status berubah menjadi RETURNED.
+              </p>
+            )}
 
           {/* Konteks match */}
           <Card className="bg-slate-50/70 p-5">

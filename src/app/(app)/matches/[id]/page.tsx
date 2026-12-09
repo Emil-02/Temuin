@@ -10,10 +10,12 @@ import {
   MapPin,
   PackageSearch,
   ShieldCheck,
+  Warehouse,
 } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getMatchForUser } from "@/lib/matches";
+import { getPost } from "@/lib/posts";
 import { categoryLabel } from "@/lib/constants";
 import { cn, formatDate, formatTime } from "@/lib/utils";
 import type { Claim } from "@/lib/types";
@@ -134,6 +136,8 @@ export default async function MatchDetailPage({
   const reportsInactive =
     ["RETURNED", "CLOSED"].includes(lost.status) ||
     ["RETURNED", "CLOSED"].includes(found.status);
+  const storagePost =
+    found.custody === "POST" ? await getPost(found.post_id) : null;
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -249,6 +253,14 @@ export default async function MatchDetailPage({
                     Yakin ini barang Anda? Ajukan klaim dan buktikan kepemilikan
                     lewat pertanyaan verifikasi.
                   </p>
+                  {storagePost && (
+                    <p className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-800 ring-1 ring-emerald-100">
+                      <Warehouse className="mt-0.5 size-3.5 shrink-0" />
+                      Barang ini disimpan di {storagePost.name}. Bila klaim
+                      disetujui petugas, ambil di pos dengan menunjukkan
+                      KTM/KTP.
+                    </p>
+                  )}
                   <SubmitClaimButton matchId={match.id} />
                 </div>
               )
@@ -259,7 +271,8 @@ export default async function MatchDetailPage({
                   {activeClaim.status === "COMPLETED"
                     ? "yang telah selesai"
                     : "aktif"}{" "}
-                  untuk barang temuan Anda.
+                  untuk{" "}
+                  {role === "finder" ? "barang temuan Anda" : "barang ini"}.
                 </p>
                 <ButtonLink
                   href={`/claims/${activeClaim.id}`}

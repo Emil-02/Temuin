@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { requireUser } from "@/lib/auth";
+import { getProfile, requireUser } from "@/lib/auth";
+import { isStaff } from "@/lib/custody";
+import { getPost, notifyStaff } from "@/lib/posts";
 import {
   fieldErrorsOf,
   foundReportSchema,
@@ -27,7 +29,7 @@ import {
   setReportStatus,
 } from "@/lib/reports";
 import { rateLimit } from "@/lib/rate-limit";
-import type { ActionResult, ReportType } from "@/lib/types";
+import type { ActionResult, FoundReport, Post, ReportType } from "@/lib/types";
 
 function validateImageFile(file: File): string | null {
   if (file.size > MAX_IMAGE_BYTES) return "Ukuran foto maksimal 5MB.";
@@ -197,9 +199,31 @@ export async function createFoundReportAction(
   }
 
   const db = supabaseAdmin();
+
+  // Barang disimpan di mana: dipegang penemu, atau dititipkan ke pos.
+  // Petugas yang mencatat langsung menyimpannya di pos (tanpa menunggu).
+  const custodyChoice = formData.get("custody_choice") === "post";
+  let custodyFields: Record<string, unknown> = {};
+  let depositPost: Post | null = null;
+  const staff = isStaff((await getProfile(user.id))?.role);
+  if (custodyChoice) {
+    depositPost = await getPost(String(formData.get("post_id") ?? ""));
+    if (!depositPost || !depositPost.is_active) {
+      return { ok: false, fieldErrors: { post_id: "Pilih pos penyimpanan." } };
+    }
+    custodyFields = staff
+      ? {
+          custody: "POST",
+          post_id: depositPost.id,
+          custody_received_by: user.id,
+          custody_received_at: new Date().toISOString(),
+        }
+      : { custody: "PENDING_POST", post_id: depositPost.id };
+  }
+
   const { data: inserted, error } = await db
     .from("found_reports")
-    .insert({ ...parsed.data, user_id: user.id })
+    .insert({ ...parsed.data, ...custodyFields, user_id: user.id })
     .select("id")
     .single();
   if (error || !inserted) {
@@ -211,8 +235,20 @@ export async function createFoundReportAction(
     "FOUND",
     reportId,
     "ACTIVE",
-    "Laporan penemuan dibuat",
+    depositPost
+      ? staff
+        ? `Dicatat petugas — disimpan di ${depositPost.name}`
+        : `Laporan penemuan dibuat — akan dititipkan ke ${depositPost.name}`
+      : "Laporan penemuan dibuat",
   );
+  if (depositPost && !staff) {
+    await notifyStaff(
+      "SYSTEM",
+      "Barang akan dititipkan ke pos",
+      `"${parsed.data.item_name}" akan diantar ke ${depositPost.name}. Terima barangnya di menu Pos Satpam.`,
+      "/petugas",
+    );
+  }
 
   // Foto wajib & sudah divalidasi — kegagalan upload storage tetap tidak
   // menggagalkan laporan (ditandai lewat imgfail).
@@ -250,6 +286,7 @@ export async function createFoundReportAction(
 
   revalidatePath("/reports");
   revalidatePath("/dashboard");
+  if (depositPost) revalidatePath("/petugas");
   redirect(
     `/reports/${reportId}?t=found&created=1${imageWarning ? "&imgfail=1" : ""}`,
   );
@@ -271,7 +308,7 @@ export async function retryAiAction(
     type === "LOST"
       ? await getLostReport(reportId)
       : await getFoundReport(reportId);
-  if (!report || report.user_id !== user.id) {
+  if (!report || !(await canManageReport(type, report, user.id))) {
     return { ok: false, error: "Laporan tidak ditemukan." };
   }
   await processReportAI(type, reportId);
@@ -297,14 +334,34 @@ export async function closeReportAction(
     type === "LOST"
       ? await getLostReport(reportId)
       : await getFoundReport(reportId);
-  if (!report || report.user_id !== user.id) {
+  if (!report || !(await canManageReport(type, report, user.id))) {
     return { ok: false, error: "Laporan tidak ditemukan." };
   }
   if (report.status === "RETURNED" || report.status === "CLOSED") {
     return { ok: false, error: "Laporan sudah selesai." };
   }
-  await setReportStatus(type, reportId, "CLOSED", "Ditutup oleh pelapor");
+  const byStaff = report.user_id !== user.id;
+  await setReportStatus(
+    type,
+    reportId,
+    "CLOSED",
+    byStaff ? "Ditutup oleh petugas pos" : "Ditutup oleh pelapor",
+  );
   revalidatePath(`/reports/${reportId}`);
   revalidatePath("/reports");
+  if (byStaff) revalidatePath("/petugas");
   return { ok: true };
+}
+
+/** Pelapor mengelola laporannya sendiri; barang yang sudah disimpan di pos
+ *  dikelola petugas (penemu asli tidak lagi bisa menutup/mengubahnya). */
+async function canManageReport(
+  type: ReportType,
+  report: { user_id: string; custody?: FoundReport["custody"] },
+  userId: string,
+): Promise<boolean> {
+  if (type === "FOUND" && report.custody === "POST") {
+    return isStaff((await getProfile(userId))?.role);
+  }
+  return report.user_id === userId;
 }

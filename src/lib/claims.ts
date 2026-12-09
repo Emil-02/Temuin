@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getMatchForUser, type MatchRole } from "@/lib/matches";
+import { canActAsFinder } from "@/lib/custody";
 import type {
   Claim,
   ClaimVerification,
@@ -7,6 +8,7 @@ import type {
   FoundReport,
   LostReport,
   Match,
+  UserRole,
 } from "@/lib/types";
 
 export interface ClaimContext {
@@ -15,7 +17,10 @@ export interface ClaimContext {
   lost: LostReport;
   found: FoundReport;
   role: MatchRole;
+  userRole: UserRole;
   isClaimant: boolean;
+  /** Boleh bertindak sebagai pihak penemu (menilai klaim & menyerahkan
+   *  barang): penemu sendiri, atau petugas bila barang disimpan di pos. */
   isFinder: boolean;
   verification: ClaimVerification | null;
   conversation: Conversation | null;
@@ -38,8 +43,16 @@ export async function getClaimForUser(
   if (!matchCtx) return null;
 
   const isClaimant = claim.claimant_id === userId;
-  const isFinder = matchCtx.found.user_id === userId;
-  if (!isClaimant && !isFinder && matchCtx.role !== "admin") return null;
+  const isFinder = canActAsFinder(matchCtx.found, userId, matchCtx.userRole);
+  // Penemu asli tetap bisa melihat (tanpa memutuskan) setelah barang
+  // dititipkan ke pos.
+  if (
+    !isClaimant &&
+    !isFinder &&
+    matchCtx.role !== "admin" &&
+    matchCtx.role !== "finder"
+  )
+    return null;
 
   const [{ data: verRaw }, { data: convRaw }] = await Promise.all([
     db
@@ -56,6 +69,7 @@ export async function getClaimForUser(
     lost: matchCtx.lost,
     found: matchCtx.found,
     role: matchCtx.role,
+    userRole: matchCtx.userRole,
     isClaimant,
     isFinder,
     verification: (verRaw as ClaimVerification | null) ?? null,

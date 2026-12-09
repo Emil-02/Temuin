@@ -33,6 +33,10 @@ const sameItem: FoundReport = {
   found_date: "2026-12-01",
   found_time: "08:30",
   private_verification_info: "Stiker bintang ungu di saku dalam",
+  custody: "FINDER",
+  post_id: null,
+  custody_received_by: null,
+  custody_received_at: null,
 };
 
 test("pencocokan tanpa AI memberi peringkat tertinggi pada barang yang sama", () => {

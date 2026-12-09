@@ -3,8 +3,22 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, PackageCheck, ThumbsDown, ThumbsUp } from "lucide-react";
-import { Button, Card, FieldError, Label, Textarea } from "@/components/ui";
+import {
+  CheckCircle2,
+  IdCard,
+  PackageCheck,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
+import {
+  Button,
+  Card,
+  FieldError,
+  Help,
+  Input,
+  Label,
+  Textarea,
+} from "@/components/ui";
 import { ConfirmActionButton } from "@/components/confirm-dialog";
 import {
   completeClaimAction,
@@ -68,8 +82,14 @@ export function VerificationForm({
   );
 }
 
-/** Panel keputusan penemu: approve / reject. */
-export function FinderDecisionPanel({ claimId }: { claimId: string }) {
+/** Panel keputusan penemu (atau petugas pos): approve / reject. */
+export function FinderDecisionPanel({
+  claimId,
+  asOfficer = false,
+}: {
+  claimId: string;
+  asOfficer?: boolean;
+}) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
@@ -98,11 +118,12 @@ export function FinderDecisionPanel({ claimId }: { claimId: string }) {
   return (
     <Card className="p-5">
       <h3 className="text-sm font-bold tracking-wide text-slate-900 uppercase">
-        Keputusan Anda
+        {asOfficer ? "Keputusan Petugas" : "Keputusan Anda"}
       </h3>
       <p className="mt-1 mb-3 text-xs leading-relaxed text-slate-500">
-        Sistem hanya memberi rekomendasi — keputusan akhir ada di tangan Anda
-        sebagai penemu.
+        {asOfficer
+          ? "Sistem hanya memberi rekomendasi — petugas memutuskan. Nama Anda tercatat sebagai pengambil keputusan."
+          : "Sistem hanya memberi rekomendasi — keputusan akhir ada di tangan Anda sebagai penemu."}
       </p>
       <Textarea
         rows={2}
@@ -185,5 +206,87 @@ export function CompleteClaimButton({ claimId }: { claimId: string }) {
       <CheckCircle2 className="size-4" />
       Konfirmasi Barang Diserahkan
     </ConfirmActionButton>
+  );
+}
+
+/** Serah terima di pos: petugas mencatat identitas pengambil setelah
+ *  mencocokkan KTM/KTP dengan nama pengklaim. */
+export function PostHandoverForm({
+  claimId,
+  claimantName,
+}: {
+  claimId: string;
+  claimantName: string;
+}) {
+  const router = useRouter();
+  const [recipientName, setRecipientName] = useState(claimantName);
+  const [idNumber, setIdNumber] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const result = await completeClaimAction(claimId, {
+        recipientName,
+        idNumber,
+      });
+      if (result.ok) {
+        toast.success(result.message ?? "Serah terima tercatat.");
+        router.refresh();
+      } else {
+        setErrors(result.fieldErrors ?? {});
+        if (result.error) toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan jaringan.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card className="p-5">
+      <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-slate-900 uppercase">
+        <IdCard className="size-4 text-brand-500" />
+        Serah Terima di Pos
+      </h3>
+      <p className="mt-1 mb-4 text-xs leading-relaxed text-slate-500">
+        Cek KTM/KTP pengambil. Pastikan namanya sama dengan nama pengklaim, lalu
+        catat sebagai bukti.
+      </p>
+      <form onSubmit={submit} className="space-y-3">
+        <div>
+          <Label htmlFor="recipient_name">Nama sesuai KTM/KTP</Label>
+          <Input
+            id="recipient_name"
+            value={recipientName}
+            onChange={(e) => setRecipientName(e.target.value)}
+            maxLength={120}
+            required
+          />
+          <FieldError error={errors.recipient_name} />
+        </div>
+        <div>
+          <Label htmlFor="id_number">NIM / No. KTP</Label>
+          <Input
+            id="id_number"
+            value={idNumber}
+            onChange={(e) => setIdNumber(e.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={40}
+            required
+          />
+          <FieldError error={errors.id_number} />
+          <Help>Hanya 4 karakter terakhir yang disimpan.</Help>
+        </div>
+        <Button type="submit" className="w-full" loading={loading}>
+          <CheckCircle2 className="size-4" />
+          Konfirmasi Barang Diserahkan
+        </Button>
+      </form>
+    </Card>
   );
 }

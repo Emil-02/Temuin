@@ -47,7 +47,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null default '',
   phone text,                      -- privat, tidak pernah ditampilkan ke user lain
-  role text not null default 'user' check (role in ('user','admin')),
+  role text not null default 'user' check (role in ('user','officer','admin')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -103,6 +103,27 @@ create index if not exists idx_lost_reports_user on public.lost_reports(user_id)
 create index if not exists idx_lost_reports_status on public.lost_reports(status);
 create index if not exists idx_lost_reports_category_date on public.lost_reports(category, lost_date);
 
+-- ---------- posts ----------
+-- Pos penyimpanan barang temuan (mis. pos satpam di tiap gerbang).
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 80),
+  location_hint text check (location_hint is null or char_length(location_hint) <= 160),
+  is_active boolean not null default true,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_posts_updated on public.posts;
+create trigger trg_posts_updated before update on public.posts
+for each row execute function public.set_updated_at();
+
+insert into public.posts (name, sort_order)
+select v.name, v.sort_order
+from (values ('Pos 1', 1), ('Pos 2', 2), ('Pos 3', 3)) as v(name, sort_order)
+where not exists (select 1 from public.posts);
+
 -- ---------- found_reports ----------
 create table if not exists public.found_reports (
   id uuid primary key default gen_random_uuid(),
@@ -123,9 +144,18 @@ create table if not exists public.found_reports (
   found_time time,
   image_url text,
   status public.report_status not null default 'ACTIVE',
+  -- Pemegang barang: FINDER (penemu) | PENDING_POST (menunggu diterima pos) | POST (disimpan di pos)
+  custody text not null default 'FINDER',
+  post_id uuid references public.posts(id) on delete restrict,
+  custody_received_by uuid references public.profiles(id) on delete set null,
+  custody_received_at timestamptz,
   is_demo boolean not null default false,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint found_reports_custody_check check (
+    (custody = 'FINDER' and post_id is null)
+    or (custody in ('PENDING_POST', 'POST') and post_id is not null)
+  )
 );
 
 drop trigger if exists trg_found_reports_updated on public.found_reports;
@@ -135,6 +165,7 @@ for each row execute function public.set_updated_at();
 create index if not exists idx_found_reports_user on public.found_reports(user_id);
 create index if not exists idx_found_reports_status on public.found_reports(status);
 create index if not exists idx_found_reports_category_date on public.found_reports(category, found_date);
+create index if not exists idx_found_reports_custody on public.found_reports(custody, post_id);
 
 -- ---------- report_images ----------
 create table if not exists public.report_images (
@@ -210,9 +241,21 @@ create table if not exists public.claims (
   status public.claim_status not null default 'SUBMITTED',
   verification_score numeric(5,2),
   finder_note text,
+  -- Siapa yang menyetujui/menolak (penemu atau petugas pos)
+  decided_by uuid references public.profiles(id) on delete set null,
+  decided_at timestamptz,
+  -- Bukti serah terima di pos: nama pengambil & 4 karakter terakhir NIM/KTP
+  handover_recipient_name text,
+  handover_id_last4 text,
+  handover_by uuid references public.profiles(id) on delete set null,
+  handed_over_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (match_id, claimant_id)
+  unique (match_id, claimant_id),
+  constraint claims_handover_fields_check check (
+    (handover_recipient_name is null or char_length(handover_recipient_name) between 2 and 120)
+    and (handover_id_last4 is null or handover_id_last4 ~ '^[0-9A-Za-z]{4}$')
+  )
 );
 
 create index if not exists idx_claims_claimant on public.claims(claimant_id);
@@ -300,6 +343,7 @@ alter table public.notifications enable row level security;
 alter table public.conversations enable row level security;
 alter table public.messages enable row level security;
 alter table public.report_status_history enable row level security;
+alter table public.posts enable row level security;
 
 -- ---------- STORAGE ----------
 -- Bucket privat untuk foto laporan; akses hanya lewat signed URL dari backend.

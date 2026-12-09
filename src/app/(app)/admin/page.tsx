@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { BadgeCheck, ShieldCheck, Warehouse } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { listPosts } from "@/lib/posts";
 import type { Claim, FoundReport, LostReport } from "@/lib/types";
 import { categoryLabel } from "@/lib/constants";
 import { formatDateTime } from "@/lib/utils";
@@ -12,6 +13,12 @@ import {
   PageHeader,
   ReportStatusBadge,
 } from "@/components/ui";
+import {
+  AddOfficerForm,
+  AddPostForm,
+  PostEditor,
+  RevokeOfficerButton,
+} from "@/components/admin-panels";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -28,6 +35,8 @@ export default async function AdminPage() {
     recentLost,
     recentFound,
     recentClaims,
+    officersRaw,
+    posts,
   ] = await Promise.all([
     db.from("profiles").select("id", { count: "exact", head: true }),
     db.from("lost_reports").select("id", { count: "exact", head: true }),
@@ -49,7 +58,23 @@ export default async function AdminPage() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(8),
+    db
+      .from("profiles")
+      .select("id, full_name")
+      .eq("role", "officer")
+      .order("full_name"),
+    listPosts(),
   ]);
+  const officerProfiles = (officersRaw.data ?? []) as Array<{
+    id: string;
+    full_name: string;
+  }>;
+  const officers = await Promise.all(
+    officerProfiles.map(async (p) => {
+      const { data } = await db.auth.admin.getUserById(p.id);
+      return { ...p, email: data.user?.email ?? "" };
+    }),
+  );
 
   const stats = [
     { label: "Users", value: users.count ?? 0 },
@@ -80,6 +105,54 @@ export default async function AdminPage() {
             </p>
           </Card>
         ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-bold tracking-wide text-slate-900 uppercase">
+            <BadgeCheck className="size-4 text-brand-500" />
+            Petugas Pos ({officers.length})
+          </h2>
+          <p className="mb-3 text-xs text-slate-500">
+            Petugas mendaftar dulu dengan email kampus, lalu ditunjuk di sini.
+          </p>
+          <AddOfficerForm />
+          {officers.length > 0 && (
+            <ul className="mt-3 divide-y divide-slate-100">
+              {officers.map((o) => (
+                <li
+                  key={o.id}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-800">
+                      {o.full_name || "-"}
+                    </p>
+                    <p className="truncate text-xs text-slate-400">{o.email}</p>
+                  </div>
+                  <RevokeOfficerButton userId={o.id} name={o.full_name} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-bold tracking-wide text-slate-900 uppercase">
+            <Warehouse className="size-4 text-amber-500" />
+            Pos Penyimpanan ({posts.length})
+          </h2>
+          <p className="mb-1 text-xs text-slate-500">
+            Nama & keterangan tampil ke mahasiswa saat menitipkan atau mengambil
+            barang. Pos nonaktif tidak bisa dipilih untuk titipan baru.
+          </p>
+          <div className="divide-y divide-slate-100">
+            {posts.map((p) => (
+              <PostEditor key={p.id} post={p} />
+            ))}
+          </div>
+          <AddPostForm />
+        </Card>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

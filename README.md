@@ -47,7 +47,8 @@ Setiap hari ribuan barang hilang — dompet, ponsel, kunci, dokumen penting. Gru
 | 💬 Pesan Real-time | Chat antar pihak setelah klaim disetujui |
 | 🔔 Notifikasi | Match baru, klaim masuk, status berubah |
 | 🧭 Timeline Status | ACTIVE → MATCH_FOUND → CLAIMED → VERIFICATION → HANDOVER → RETURNED |
-| 👮 Panel Admin | Statistik & moderasi laporan ([cara setup admin](docs/ADMIN_SETUP.md)) |
+| 👮 Panel Admin | Statistik & moderasi laporan, kelola petugas & pos ([cara setup admin](docs/ADMIN_SETUP.md)) |
+| 🛡️ Pos Satpam | Petugas mencatat barang temuan, menerima titipan mahasiswa, memutuskan klaim bersama, dan mencatat serah terima (nama + 4 digit terakhir NIM/KTP) |
 | ⚡ Submit Non-Blocking | Laporan langsung tersimpan; analisis AI & matching berjalan di background (`after()`) |
 | 🌱 Graceful Fallback | Tanpa API key AI, heuristik lokal (termasuk kamus ID→EN) tetap bekerja |
 
@@ -81,6 +82,7 @@ Setiap hari ribuan barang hilang — dompet, ponsel, kunci, dokumen penting. Gru
    Ini membuat 12 tabel, trigger, RLS, dan bucket storage `report-images`.
 3. Jalankan juga [`supabase/migrations/0002_check_constraints.sql`](supabase/migrations/0002_check_constraints.sql) — CHECK constraint integritas data (koordinat & rentang skor).
 4. Jalankan [`supabase/migrations/0003_ollama_provider.sql`](supabase/migrations/0003_ollama_provider.sql) — **wajib** untuk provider Ollama (kolom `embedding_model` + sumber AI `ollama`).
+5. Jalankan [`supabase/migrations/0004_officer_posts.sql`](supabase/migrations/0004_officer_posts.sql) — **wajib** untuk fitur Petugas/Satpam (tabel `posts`, peran `officer`, status penyimpanan barang, bukti serah terima).
 
 ### 2. Konfigurasi environment
 
@@ -214,7 +216,7 @@ src/
     └── supabase/        # Client server-side & admin (service role)
 supabase/
 ├── schema.sql           # 12 tabel, trigger, RLS deny-all, storage bucket
-└── migrations/          # Migration tambahan (CHECK constraints)
+└── migrations/          # Migration tambahan (CHECK constraints, Ollama, petugas & pos)
 docs/
 ├── ARCHITECTURE.md      # Arsitektur & flow sistem (diagram lengkap)
 └── ADMIN_SETUP.md       # Cara mengelola role admin

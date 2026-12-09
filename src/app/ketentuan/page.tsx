@@ -53,7 +53,12 @@ export default function TermsPage() {
           <li>
             Penemu menjaga info rahasia verifikasi agar tidak diketahui
             pengklaim, dan menyimpan barang dengan baik atau menitipkannya ke
-            pos satpam kampus.
+            pos satpam kampus lewat aplikasi.
+          </li>
+          <li>
+            Petugas pos hanya memakai data barang dan identitas pengambil untuk
+            keperluan serah terima, dan wajib mencocokkan KTM/KTP sebelum
+            menyerahkan barang.
           </li>
           <li>
             Tidak menyalahgunakan chat untuk spam, penipuan, atau pelecehan.

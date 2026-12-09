@@ -38,7 +38,7 @@ import { reverseGeocodeAction } from "@/lib/actions/geocode";
 import type { PhotoFormDraft } from "@/lib/ai";
 import { compressImage } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
-import type { ActionResult } from "@/lib/types";
+import type { ActionResult, Post } from "@/lib/types";
 
 type ReportAction = (
   prev: ActionResult | null,
@@ -93,11 +93,20 @@ type AiStatus =
 export function ReportForm({
   type,
   action,
+  posts = [],
+  staff = false,
 }: {
   type: "LOST" | "FOUND";
   action: ReportAction;
+  /** Pos aktif untuk pilihan "titipkan ke pos" (laporan penemuan). */
+  posts?: Pick<Post, "id" | "name" | "location_hint">[];
+  /** Petugas/admin: barang yang dicatat langsung disimpan di pos. */
+  staff?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const [custodyChoice, setCustodyChoice] = useState<"self" | "post">(
+    staff ? "post" : "self",
+  );
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -802,6 +811,87 @@ export function ReportForm({
           )}
         </div>
       </Card>
+
+      {!isLost && posts.length > 0 && (
+        <Card className="p-5 sm:p-6">
+          <h2 className="mb-1 text-sm font-bold tracking-wide text-slate-900 uppercase">
+            Barang disimpan di mana?
+          </h2>
+          <p className="mb-4 text-xs text-slate-500">
+            {staff
+              ? "Sebagai petugas, barang yang Anda catat langsung tercatat di pos."
+              : "Titipkan ke pos satpam bila tidak ingin menyimpan barang sendiri. Petugas yang akan mengurus klaim & serah terima."}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                [
+                  "self",
+                  "Saya simpan sendiri",
+                  "Anda yang menilai klaim & menyerahkan barang lewat chat aman.",
+                ],
+                [
+                  "post",
+                  staff ? "Disimpan di pos" : "Titipkan ke pos satpam",
+                  "Pemilik mengambil di pos dengan menunjukkan KTM/KTP.",
+                ],
+              ] as const
+            ).map(([value, title, hint]) => (
+              <label
+                key={value}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-xl p-3.5 ring-1 transition",
+                  custodyChoice === value
+                    ? "bg-amber-50/60 ring-2 ring-amber-400"
+                    : "ring-slate-200 hover:ring-slate-300",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="custody_choice"
+                  value={value}
+                  checked={custodyChoice === value}
+                  onChange={() => setCustodyChoice(value)}
+                  className="mt-0.5 size-4 shrink-0 accent-amber-500"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-slate-900">
+                    {title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    {hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {custodyChoice === "post" && (
+            <div className="mt-4">
+              <Label htmlFor="post_id">Pos penyimpanan</Label>
+              <Select
+                id="post_id"
+                name="post_id"
+                defaultValue={posts[0]?.id}
+                required
+              >
+                {posts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.location_hint ? ` — ${p.location_hint}` : ""}
+                  </option>
+                ))}
+              </Select>
+              <FieldError error={err.post_id} />
+              {!staff && (
+                <Help>
+                  Setelah laporan terkirim, antar barang ke pos ini. Petugas
+                  akan menandai barang sudah diterima.
+                </Help>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
 
       <div className="flex items-center justify-end gap-3 pb-4">
         <Button

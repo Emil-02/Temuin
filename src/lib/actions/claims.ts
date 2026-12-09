@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/auth";
 import { getMatchForUser } from "@/lib/matches";
 import { setReportStatus } from "@/lib/reports";
 import { notify } from "@/lib/notifications";
+import { getPost, notifyFinderSide } from "@/lib/posts";
+import { canActAsFinder, normalizeIdLast4 } from "@/lib/custody";
 import {
   buildVerificationQuestions,
   evaluateVerificationAnswers,
@@ -31,7 +33,7 @@ async function getClaimContext(claimId: string, userId: string) {
   const matchCtx = await getMatchForUser(claim.match_id, userId);
   if (!matchCtx) return null;
   const isClaimant = claim.claimant_id === userId;
-  const isFinder = matchCtx.found.user_id === userId;
+  const isFinder = canActAsFinder(matchCtx.found, userId, matchCtx.userRole);
   if (!isClaimant && !isFinder && matchCtx.role !== "admin") return null;
   return { claim, ...matchCtx, isClaimant, isFinder };
 }
@@ -82,11 +84,13 @@ export async function submitClaimAction(
   await Promise.all([
     setReportStatus("LOST", ctx.lost.id, "CLAIMED", "Klaim diajukan"),
     setReportStatus("FOUND", ctx.found.id, "CLAIMED", "Ada klaim masuk"),
-    notify(
-      ctx.found.user_id,
+    notifyFinderSide(
+      ctx.found,
       "CLAIM_SUBMITTED",
       "Klaim baru masuk",
-      `Seseorang mengklaim sebagai pemilik "${ctx.found.item_name}" yang Anda temukan. Sistem sedang memverifikasi.`,
+      ctx.found.custody === "POST"
+        ? `Seseorang mengklaim "${ctx.found.item_name}" yang disimpan di pos. Sistem sedang memverifikasi.`
+        : `Seseorang mengklaim sebagai pemilik "${ctx.found.item_name}" yang Anda temukan. Sistem sedang memverifikasi.`,
       `/claims/${inserted.id}`,
     ),
   ]);
@@ -184,8 +188,8 @@ export async function submitVerificationAction(
       "VERIFICATION",
       "Verifikasi kepemilikan berjalan",
     ),
-    notify(
-      ctx.found.user_id,
+    notifyFinderSide(
+      ctx.found,
       "CLAIM_VERIFIED",
       "Hasil verifikasi klaim siap ditinjau",
       `Verification score ${Math.round(evaluation.score)}% untuk klaim "${ctx.found.item_name}". Tinjau dan putuskan.`,
@@ -209,7 +213,10 @@ export async function finderDecisionAction(
   if (!ctx.isFinder)
     return {
       ok: false,
-      error: "Hanya penemu yang dapat memutuskan klaim ini.",
+      error:
+        ctx.found.custody === "POST"
+          ? "Barang ini disimpan di pos; klaim diputuskan oleh petugas."
+          : "Hanya penemu yang dapat memutuskan klaim ini.",
     };
   if (!["SUBMITTED", "UNDER_VERIFICATION"].includes(ctx.claim.status)) {
     return { ok: false, error: "Klaim ini sudah diputuskan." };
@@ -217,11 +224,17 @@ export async function finderDecisionAction(
 
   const db = supabaseAdmin();
   const cleanNote = note?.trim().slice(0, 300) || null;
+  const decisionMeta = {
+    decided_by: user.id,
+    decided_at: new Date().toISOString(),
+  };
+  const atPost = ctx.found.custody === "POST";
+  const decider = atPost ? "Petugas pos" : "Penemu";
 
   if (decision === "reject") {
     const { data: rejected } = await db
       .from("claims")
-      .update({ status: "REJECTED", finder_note: cleanNote })
+      .update({ status: "REJECTED", finder_note: cleanNote, ...decisionMeta })
       .eq("id", claimId)
       .in("status", ["SUBMITTED", "UNDER_VERIFICATION"]) // guard anti race
       .select("id")
@@ -239,7 +252,7 @@ export async function finderDecisionAction(
         ctx.claim.claimant_id,
         "CLAIM_REJECTED",
         "Klaim ditolak",
-        `Penemu menolak klaim Anda untuk "${ctx.lost.item_name}".${cleanNote ? ` Catatan: ${cleanNote}` : ""}`,
+        `${decider} menolak klaim Anda untuk "${ctx.lost.item_name}".${cleanNote ? ` Catatan: ${cleanNote}` : ""}`,
         `/claims/${claimId}`,
       ),
     ]);
@@ -247,10 +260,10 @@ export async function finderDecisionAction(
     return { ok: true, message: "Klaim ditolak." };
   }
 
-  // APPROVE → buka secure communication
+  // APPROVE → buka secure communication (barang di pos: ambil langsung di pos)
   const { data: approved } = await db
     .from("claims")
-    .update({ status: "APPROVED", finder_note: cleanNote })
+    .update({ status: "APPROVED", finder_note: cleanNote, ...decisionMeta })
     .eq("id", claimId)
     .in("status", ["SUBMITTED", "UNDER_VERIFICATION"]) // guard anti race
     .select("id")
@@ -259,6 +272,38 @@ export async function finderDecisionAction(
     return {
       ok: false,
       error: "Status klaim telah berubah. Silakan muat ulang halaman.",
+    };
+  }
+
+  if (atPost) {
+    const post = await getPost(ctx.found.post_id);
+    const where = post?.name ?? "pos petugas";
+    await Promise.all([
+      setReportStatus(
+        "LOST",
+        ctx.lost.id,
+        "HANDOVER",
+        `Klaim disetujui — ambil di ${where}`,
+      ),
+      setReportStatus(
+        "FOUND",
+        ctx.found.id,
+        "HANDOVER",
+        `Klaim disetujui — menunggu diambil di ${where}`,
+      ),
+      notify(
+        ctx.claim.claimant_id,
+        "CLAIM_APPROVED",
+        "Klaim disetujui!",
+        `Ambil "${ctx.lost.item_name}" di ${where}. Bawa KTM/KTP untuk dicek petugas.`,
+        `/claims/${claimId}`,
+      ),
+    ]);
+    revalidatePath(`/claims/${claimId}`);
+    revalidatePath("/petugas");
+    return {
+      ok: true,
+      message: `Klaim disetujui. Pemilik diminta mengambil di ${where}.`,
     };
   }
 
@@ -329,27 +374,51 @@ export async function markHandoverAction(
   return { ok: true, message: "Status diubah ke serah terima." };
 }
 
-/** Penemu mengonfirmasi barang telah diserahkan → RETURNED. */
+/** Pihak penemu mengonfirmasi barang telah diserahkan → RETURNED.
+ *  Barang di pos: petugas wajib mencatat nama pengambil & 4 karakter
+ *  terakhir NIM/KTP yang sudah dicek. */
 export async function completeClaimAction(
   claimId: string,
+  handover?: { recipientName: string; idNumber: string },
 ): Promise<ActionResult> {
   const user = await requireUser();
   const ctx = await getClaimContext(claimId, user.id);
   if (!ctx) return { ok: false, error: "Klaim tidak ditemukan." };
+  const atPost = ctx.found.custody === "POST";
   if (!ctx.isFinder) {
     return {
       ok: false,
-      error: "Hanya penemu yang dapat mengonfirmasi penyerahan barang.",
+      error: atPost
+        ? "Barang ini disimpan di pos; serah terima dilakukan oleh petugas."
+        : "Hanya penemu yang dapat mengonfirmasi penyerahan barang.",
     };
   }
   if (!["APPROVED", "HANDOVER"].includes(ctx.claim.status)) {
     return { ok: false, error: "Klaim belum siap diselesaikan." };
   }
 
+  let handoverRecord: Record<string, string> = {};
+  if (atPost) {
+    const recipientName = handover?.recipientName.trim() ?? "";
+    const last4 = normalizeIdLast4(handover?.idNumber ?? "");
+    const fieldErrors: Record<string, string> = {};
+    if (recipientName.length < 2 || recipientName.length > 120)
+      fieldErrors.recipient_name = "Isi nama pengambil sesuai KTM/KTP.";
+    if (!last4)
+      fieldErrors.id_number = "Isi minimal 4 karakter terakhir NIM/KTP.";
+    if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
+    handoverRecord = {
+      handover_recipient_name: recipientName,
+      handover_id_last4: last4!,
+      handover_by: user.id,
+      handed_over_at: new Date().toISOString(),
+    };
+  }
+
   const db = supabaseAdmin();
   const { data: completed } = await db
     .from("claims")
-    .update({ status: "COMPLETED" })
+    .update({ status: "COMPLETED", ...handoverRecord })
     .eq("id", claimId)
     .in("status", ["APPROVED", "HANDOVER"]) // guard anti race
     .select("id")
@@ -372,7 +441,9 @@ export async function completeClaimAction(
       "FOUND",
       ctx.found.id,
       "RETURNED",
-      "Barang telah diserahkan ke pemilik",
+      atPost
+        ? "Barang telah diambil pemilik di pos"
+        : "Barang telah diserahkan ke pemilik",
     ),
     notify(
       ctx.claim.claimant_id,
@@ -392,6 +463,7 @@ export async function completeClaimAction(
 
   revalidatePath(`/claims/${claimId}`);
   revalidatePath("/reports");
+  if (atPost) revalidatePath("/petugas");
   return {
     ok: true,
     message: "Barang ditandai telah dikembalikan. Terima kasih!",

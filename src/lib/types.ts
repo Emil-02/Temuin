@@ -26,11 +26,26 @@ export type AiStatus = "PENDING" | "COMPLETED" | "PARTIAL" | "FAILED";
 /** Asal hasil AI: provider LLM yang dipakai, atau heuristik lokal. */
 export type AiSource = "ollama" | "gemini" | "fallback";
 
+export type UserRole = "user" | "officer" | "admin";
+
 export interface Profile {
   id: string;
   full_name: string;
   phone: string | null;
-  role: "user" | "admin";
+  role: UserRole;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Pemegang barang temuan: penemu, menunggu diterima pos, atau disimpan di pos. */
+export type Custody = "FINDER" | "PENDING_POST" | "POST";
+
+export interface Post {
+  id: string;
+  name: string;
+  location_hint: string | null;
+  is_active: boolean;
+  sort_order: number;
   created_at: string;
   updated_at: string;
 }
@@ -66,6 +81,10 @@ export interface FoundReport extends ReportBase {
   private_verification_info: string;
   found_date: string;
   found_time: string | null;
+  custody: Custody;
+  post_id: string | null;
+  custody_received_by: string | null;
+  custody_received_at: string | null;
 }
 
 /** Structured attributes hasil AI information extraction (canonical english lowercase). */
@@ -145,6 +164,12 @@ export interface Claim {
   status: ClaimStatus;
   verification_score: number | null;
   finder_note: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  handover_recipient_name: string | null;
+  handover_id_last4: string | null;
+  handover_by: string | null;
+  handed_over_at: string | null;
   created_at: string;
   updated_at: string;
 }

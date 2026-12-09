@@ -74,7 +74,8 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:$((base_port+2))/postgres" \
             -v ON_ERROR_STOP=1 -f supabase/schema.sql \
             -f supabase/migrations/0002_check_constraints.sql \
-            -f supabase/migrations/0003_ollama_provider.sql
+            -f supabase/migrations/0003_ollama_provider.sql \
+            -f supabase/migrations/0004_officer_posts.sql
           (cd "$stack" && supabase status -o env) > "$RUNNER_TEMP/temuin-supabase.env"
           source "$RUNNER_TEMP/temuin-supabase.env"
           {

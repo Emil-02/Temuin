@@ -15,6 +15,7 @@ import {
   Sparkles,
   TrendingUp,
   UserRound,
+  Warehouse,
   X,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/logo";
@@ -31,6 +32,7 @@ export function AppShell({
   name,
   email,
   isAdmin,
+  isStaff = false,
   unreadCount,
   onLogout,
   children,
@@ -38,6 +40,8 @@ export function AppShell({
   name: string;
   email: string;
   isAdmin: boolean;
+  /** Petugas pos atau admin: tampilkan menu Pos Satpam. */
+  isStaff?: boolean;
   unreadCount: number;
   onLogout: () => Promise<void>;
   children: React.ReactNode;
@@ -48,6 +52,9 @@ export function AppShell({
 
   const nav: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    ...(isStaff
+      ? [{ href: "/petugas", label: "Pos Satpam", icon: Warehouse }]
+      : []),
     { href: "/reports", label: "Laporan Saya", icon: FileSearch },
     { href: "/matches", label: "Matches", icon: Sparkles },
     { href: "/claims", label: "Klaim", icon: ShieldCheck },
@@ -217,7 +224,9 @@ export function AppShell({
             {[
               { href: "/dashboard", label: "Home", icon: LayoutDashboard },
               { href: "/reports", label: "Laporan", icon: FileSearch },
-              { href: "/matches", label: "Matches", icon: Sparkles },
+              isStaff
+                ? { href: "/petugas", label: "Pos", icon: Warehouse }
+                : { href: "/matches", label: "Matches", icon: Sparkles },
               { href: "/claims", label: "Klaim", icon: ShieldCheck },
               { href: "/profile", label: "Profil", icon: UserRound },
             ].map((item) => (

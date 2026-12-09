@@ -3,11 +3,13 @@ import { getProfile, getSessionUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getFoundReport, getLostReport } from "@/lib/reports";
 import { STORAGE_BUCKET } from "@/lib/constants";
+import { isStaff, staffCanView } from "@/lib/custody";
+import type { FoundReport } from "@/lib/types";
 
 /**
  * Serve foto laporan dari bucket PRIVAT via signed URL.
  * Diizinkan untuk: pemilik laporan, pemilik laporan lawan pada match
- * yang melibatkan laporan ini, dan admin.
+ * yang melibatkan laporan ini, petugas (barang di pos), dan admin.
  */
 export async function GET(request: NextRequest) {
   const user = await getSessionUser();
@@ -51,8 +53,33 @@ export async function GET(request: NextRequest) {
   }
 
   if (!authorized) {
-    const profile = await getProfile(user.id);
-    authorized = profile?.role === "admin";
+    const role = (await getProfile(user.id))?.role;
+    if (role === "admin") {
+      authorized = true;
+    } else if (isStaff(role)) {
+      // Petugas: foto barang titipan/di pos, serta foto laporan kehilangan
+      // yang cocok dengan barang di pos (untuk menilai klaim).
+      if (type === "found") {
+        authorized = staffCanView(report as FoundReport, role);
+      } else {
+        const db = supabaseAdmin();
+        const { data: matches } = await db
+          .from("matches")
+          .select("found_report_id")
+          .eq("lost_report_id", id);
+        const foundIds = (
+          (matches ?? []) as Array<{ found_report_id: string }>
+        ).map((m) => m.found_report_id);
+        if (foundIds.length > 0) {
+          const { count } = await db
+            .from("found_reports")
+            .select("id", { count: "exact", head: true })
+            .in("id", foundIds)
+            .eq("custody", "POST");
+          authorized = (count ?? 0) > 0;
+        }
+      }
+    }
   }
 
   if (!authorized) return new NextResponse("Forbidden", { status: 403 });

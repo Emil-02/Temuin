@@ -16,6 +16,7 @@ import {
   STORAGE_BUCKET,
 } from "@/lib/constants";
 import { notify } from "@/lib/notifications";
+import { notifyFinderSide } from "@/lib/posts";
 import {
   getAnalysis,
   getFoundReport,
@@ -366,11 +367,13 @@ export async function runMatchingForReport(
         );
       }
       if (result.finalScore >= MATCH_NOTIFY_FINDER_THRESHOLD) {
-        await notify(
-          found.user_id,
+        await notifyFinderSide(
+          found,
           "MATCH_FOUND",
           "Kemungkinan pemilik ditemukan",
-          `Seseorang mungkin pemilik barang yang Anda temukan (kecocokan ${rounded}%).`,
+          found.custody === "POST"
+            ? `Seseorang mungkin pemilik "${found.item_name}" yang disimpan di pos (kecocokan ${rounded}%).`
+            : `Seseorang mungkin pemilik barang yang Anda temukan (kecocokan ${rounded}%).`,
           `/matches/${matchId}`,
         );
         await setReportStatus(

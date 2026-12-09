@@ -12,9 +12,12 @@ import {
   ShieldAlert,
   Sparkles,
   Tag,
+  Warehouse,
 } from "lucide-react";
 import { getProfile, requireUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { CUSTODY_LABEL, isStaff, staffCanView } from "@/lib/custody";
+import { getPost, listPosts } from "@/lib/posts";
 import {
   getAnalysis,
   getFoundReport,
@@ -37,6 +40,11 @@ import {
 } from "@/components/ui";
 import { StatusTimeline } from "@/components/status-timeline";
 import { CloseReportButton, RetryAiButton } from "@/components/report-actions";
+import {
+  CancelDepositButton,
+  DepositToPostForm,
+  ReceiveAtPostButton,
+} from "@/components/custody-panel";
 
 export const metadata: Metadata = { title: "Detail Laporan" };
 
@@ -84,21 +92,37 @@ export default async function ReportDetailPage({
   }
   if (!report) notFound();
 
-  // Ownership check: hanya pemilik laporan / admin.
+  // Ownership check: pemilik laporan, admin, atau petugas untuk barang
+  // yang dititipkan/disimpan di pos.
+  const viewerRole =
+    report.user_id === user.id ? null : (await getProfile(user.id))?.role;
   if (report.user_id !== user.id) {
-    const profile = await getProfile(user.id);
-    if (profile?.role !== "admin") notFound();
+    const staffView =
+      type === "FOUND" && staffCanView(report as FoundReport, viewerRole);
+    if (viewerRole !== "admin" && !staffView) notFound();
   }
+  const isOwner = report.user_id === user.id;
+  const found = type === "FOUND" ? (report as FoundReport) : null;
+  const custody = found?.custody ?? "FINDER";
+  const staffViewer = isStaff(viewerRole);
+  // Barang di pos dikelola petugas; selain itu oleh pelapor.
+  const canManage = custody === "POST" ? staffViewer : isOwner;
+  const reportOpen = report.status !== "RETURNED" && report.status !== "CLOSED";
 
-  const [analysis, history, matchesResult] = await Promise.all([
-    getAnalysis(type, report.id),
-    getStatusHistory(type, report.id),
-    supabaseAdmin()
-      .from("matches")
-      .select("*")
-      .eq(type === "LOST" ? "lost_report_id" : "found_report_id", report.id)
-      .order("final_score", { ascending: false }),
-  ]);
+  const [analysis, history, matchesResult, post, activePosts] =
+    await Promise.all([
+      getAnalysis(type, report.id),
+      getStatusHistory(type, report.id),
+      supabaseAdmin()
+        .from("matches")
+        .select("*")
+        .eq(type === "LOST" ? "lost_report_id" : "found_report_id", report.id)
+        .order("final_score", { ascending: false }),
+      getPost(found?.post_id ?? null),
+      found && isOwner && custody === "FINDER" && reportOpen
+        ? listPosts({ activeOnly: true })
+        : Promise.resolve([]),
+    ]);
   const matches = (matchesResult.data ?? []) as Match[];
 
   const isLost = type === "LOST";
@@ -149,12 +173,14 @@ export default async function ReportDetailPage({
             {report.item_name}
           </h1>
         </div>
-        <div className="flex gap-2">
-          <RetryAiButton type={type} reportId={report.id} />
-          {report.status !== "RETURNED" && report.status !== "CLOSED" && (
-            <CloseReportButton type={type} reportId={report.id} />
-          )}
-        </div>
+        {canManage && (
+          <div className="flex gap-2">
+            <RetryAiButton type={type} reportId={report.id} />
+            {reportOpen && (
+              <CloseReportButton type={type} reportId={report.id} />
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -258,8 +284,10 @@ export default async function ReportDetailPage({
                   </p>
                   <p className="mt-2 text-xs text-slate-400">
                     <ShieldAlert className="mr-1 inline size-3" />
-                    Hanya Anda yang bisa melihat ini. Sistem memakainya untuk
-                    menguji jawaban pengklaim.
+                    {custody === "FINDER"
+                      ? "Hanya Anda yang bisa melihat ini."
+                      : "Hanya penemu dan petugas pos yang bisa melihat ini."}{" "}
+                    Sistem memakainya untuk menguji jawaban pengklaim.
                   </p>
                 </div>
               </div>
@@ -312,6 +340,90 @@ export default async function ReportDetailPage({
         </div>
 
         <div className="space-y-6">
+          {found && (
+            <Card
+              className={cn(
+                "p-5",
+                custody === "PENDING_POST" && "ring-2 ring-amber-300",
+              )}
+            >
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold tracking-wide text-slate-900 uppercase">
+                <Warehouse className="size-4 text-amber-500" />
+                Penyimpanan Barang
+              </h2>
+              {custody === "FINDER" ? (
+                <>
+                  <p className="text-sm text-slate-600">
+                    Barang dipegang penemu. Penemu menilai klaim dan menyerahkan
+                    barang lewat chat aman.
+                  </p>
+                  {isOwner && reportOpen && activePosts.length > 0 && (
+                    <div className="mt-4 border-t border-slate-100 pt-4">
+                      <p className="mb-3 text-xs text-slate-500">
+                        Tidak ingin menyimpan sendiri? Titipkan ke pos satpam —
+                        petugas yang akan mengurus klaim &amp; serah terima.
+                      </p>
+                      <DepositToPostForm
+                        reportId={report.id}
+                        posts={activePosts.map(
+                          ({ id, name, location_hint }) => ({
+                            id,
+                            name,
+                            location_hint,
+                          }),
+                        )}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : custody === "PENDING_POST" ? (
+                <div className="space-y-3">
+                  <Badge className="bg-amber-50 text-amber-700 ring-amber-200">
+                    {CUSTODY_LABEL.PENDING_POST}
+                  </Badge>
+                  <p className="text-sm text-slate-600">
+                    {isOwner
+                      ? `Antar barang ke ${post?.name ?? "pos"}${post?.location_hint ? ` (${post.location_hint})` : ""}. Petugas akan menandai barang sudah diterima.`
+                      : `Penemu akan mengantar barang ke ${post?.name ?? "pos"}. Tandai diterima setelah barang fisik ada di pos.`}
+                  </p>
+                  {staffViewer && reportOpen && (
+                    <ReceiveAtPostButton
+                      reportId={report.id}
+                      postName={post?.name ?? "pos"}
+                      className="w-full"
+                    />
+                  )}
+                  {isOwner && <CancelDepositButton reportId={report.id} />}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">
+                    {CUSTODY_LABEL.POST}
+                  </Badge>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {post?.name ?? "Pos"}
+                    {post?.location_hint && (
+                      <span className="font-normal text-slate-500">
+                        {" "}
+                        — {post.location_hint}
+                      </span>
+                    )}
+                  </p>
+                  {found.custody_received_at && (
+                    <p className="text-xs text-slate-500">
+                      Diterima {formatDate(found.custody_received_at)}
+                    </p>
+                  )}
+                  <p className="text-xs text-slate-500">
+                    {staffViewer
+                      ? "Klaim atas barang ini diputuskan oleh petugas pos."
+                      : "Klaim dan serah terima kini diurus petugas pos. Terima kasih sudah menitipkan!"}
+                  </p>
+                </div>
+              )}
+            </Card>
+          )}
+
           {/* AI analysis */}
           <Card className="p-5">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold tracking-wide text-slate-900 uppercase">
