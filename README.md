@@ -107,9 +107,12 @@ Isi `.env.local`:
 | `SEED_SECRET` | string bebas | mengunci endpoint seed |
 | `ALLOWED_EMAIL_DOMAINS` | opsional | mis. `unismuh.ac.id,student.unismuh.ac.id` — hanya email domain ini (dan subdomainnya) yang bisa mendaftar; kosong = semua |
 | `REQUIRE_EMAIL_VERIFICATION` | opsional | `true` = akun baru wajib memasukkan kode dari email (lihat di bawah) |
+| `GOOGLE_AUTH_ENABLED` | opsional | `true` = tombol **Masuk dengan Google kampus** (lihat di bawah) |
 | `NOMINATIM_URL` / `NOMINATIM_EMAIL` | opsional | layanan nama lokasi dari GPS; `off` untuk menonaktifkan |
 
 **Verifikasi email (OTP).** Layanan email bawaan Supabase hanya mengirim ke anggota tim project, jadi pasang SMTP sendiri dulu (mis. Gmail + App Password, atau SMTP kampus) di *Authentication → Emails → SMTP Settings*, aktifkan *Confirm email*, dan pastikan template *Confirm signup* memuat `{{ .Token }}`. Setelah itu set `REQUIRE_EMAIL_VERIFICATION=true`.
+
+**Login dengan Google kampus.** Buat OAuth Client (*Web application*) di Google Cloud Console dengan *Authorized redirect URI* `https://<project-ref>.supabase.co/auth/v1/callback`, lalu isi Client ID & Secret di Supabase *Authentication → Sign In / Providers → Google*. Tambahkan `https://<domain-app>/auth/callback` (setiap domain/IP yang dipakai) ke *Authentication → URL Configuration → Redirect URLs*, lalu set `GOOGLE_AUTH_ENABLED=true`. Domain email tetap dicek di `/auth/callback`: akun Google non-kampus ditolak dan akun yang baru terbentuk dihapus.
 
 > 💡 Tanpa AI sama sekali (Ollama tidak terjangkau & tanpa `GEMINI_API_KEY`) aplikasi tetap berjalan memakai fallback heuristik, tetapi isi otomatis dari foto tidak tersedia dan akurasi matching menurun.
 >

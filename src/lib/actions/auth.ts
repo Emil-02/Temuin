@@ -17,17 +17,13 @@ import {
   describeEmailDomains,
   isAllowedEmail,
 } from "@/lib/email-domain";
+import { googleAuthEnabled, safeNext } from "@/lib/auth-flow";
+import { requestOrigin } from "@/lib/request-origin";
 import type { ActionResult } from "@/lib/types";
 
 async function clientIp(): Promise<string> {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-}
-
-function safeNext(raw: unknown): string {
-  if (typeof raw !== "string") return "/dashboard";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
-  return raw;
 }
 
 /** Wajib verifikasi email lewat kode OTP (butuh SMTP di Supabase Auth). */
@@ -277,6 +273,40 @@ export async function loginAction(
 
   if (unverifiedEmail) redirect(verifyUrl(unverifiedEmail));
   redirect(safeNext(formData.get("next")));
+}
+
+/** Mulai login/daftar dengan Google (akun kampus Google Workspace).
+ *  Domain email dicek ulang di /auth/callback; parameter `hd` hanya
+ *  petunjuk tampilan bagi Google, bukan pembatas. */
+export async function googleSignInAction(formData: FormData): Promise<void> {
+  if (!googleAuthEnabled()) redirect("/login?error=google_disabled");
+  const ip = await clientIp();
+  if (!rateLimit(`google:${ip}`, 20, 10 * 60_000))
+    redirect("/login?error=oauth");
+
+  const next = safeNext(formData.get("next"));
+  const origin = requestOrigin(await headers());
+  const domains = allowedEmailDomains();
+  let url: string | null = null;
+  try {
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        skipBrowserRedirect: true,
+        queryParams: {
+          prompt: "select_account",
+          ...(domains.length === 1 ? { hd: domains[0] } : {}),
+        },
+      },
+    });
+    if (error) console.error("[auth] signInWithOAuth gagal:", error);
+    url = data?.url ?? null;
+  } catch (err) {
+    console.error("[auth] google sign-in error:", err);
+  }
+  redirect(url ?? "/login?error=oauth");
 }
 
 export async function logoutAction(): Promise<void> {

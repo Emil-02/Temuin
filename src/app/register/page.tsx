@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { AuthLayout } from "@/components/auth-layout";
 import { AuthForm } from "@/components/auth-form";
+import { GoogleSignIn } from "@/components/google-sign-in";
+import { googleAuthEnabled } from "@/lib/auth-flow";
 import { registerAction } from "@/lib/actions/auth";
 import { allowedEmailDomains, describeEmailDomains } from "@/lib/email-domain";
 
@@ -16,6 +18,14 @@ export default async function RegisterPage() {
       title="Buat akun Temuin"
       subtitle="Gratis — laporkan barang hilang atau bantu kembalikan barang temuan."
     >
+      {googleAuthEnabled() && (
+        <GoogleSignIn
+          mode="register"
+          campusLabel={
+            domains.length > 0 ? describeEmailDomains(domains) : undefined
+          }
+        />
+      )}
       <AuthForm
         mode="register"
         action={registerAction}

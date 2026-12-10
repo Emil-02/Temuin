@@ -13,6 +13,8 @@
     "src/lib/rate-limit.ts",
     "src/lib/custody.ts",
     "src/lib/email-domain.ts",
+    "src/lib/auth-flow.ts",
+    "src/lib/request-origin.ts",
     "src/lib/geocode.ts",
     "src/lib/seed-access.ts",
     "src/lib/utils.ts",

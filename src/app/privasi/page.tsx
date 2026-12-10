@@ -44,7 +44,9 @@ export default function PrivacyPage() {
           <li>
             <strong>Akun:</strong> nama lengkap, alamat email, dan password
             (disimpan dalam bentuk hash, tidak bisa kami baca), serta waktu dan
-            versi persetujuan Anda atas dokumen ini.
+            versi persetujuan Anda atas dokumen ini. Bila Anda masuk dengan
+            Google, kami menerima nama, alamat email, dan foto profil dari akun
+            Google Anda — tanpa password Google.
           </li>
           <li>
             <strong>Laporan barang:</strong> nama barang, kategori, warna,
@@ -171,7 +173,8 @@ export default function PrivacyPage() {
             &quot;Lokasi saya&quot;.
           </li>
           <li>
-            <strong>Google (Gmail)</strong> — pengiriman email kode verifikasi.
+            <strong>Google</strong> — pengiriman email kode verifikasi (Gmail)
+            dan login dengan akun Google kampus.
           </li>
         </ul>
         <p>
