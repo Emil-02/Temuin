@@ -20,7 +20,12 @@ function model(): string {
 let cached: GoogleGenAI | null = null;
 function client(): GoogleGenAI {
   if (!cached)
-    cached = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    cached = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY!,
+      // SDK v3 memakai API v1 secara default; responseSchema dan thinkingConfig
+      // di bawah ini dikembangkan dan diuji terhadap v1beta.
+      apiVersion: "v1beta",
+    });
   return cached;
 }
 
