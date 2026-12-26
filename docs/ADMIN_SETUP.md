@@ -72,6 +72,27 @@ Alur barang di pos:
 | `PENDING_POST` | Penemu akan mengantar ke pos | Masih penemu; petugas menekan **Terima Barang** setelah barang tiba |
 | `POST` | Disimpan di pos | Semua petugas (kotak masuk bersama); pemilik mengambil di pos dengan KTM/KTP |
 
+## Pilot dengan satu pos kampus
+
+Mulai dengan satu pos, satu penanggung jawab, dan petugas yang melayani pada jam yang disepakati. Penanggung jawab pilot menyepakati lokasi pengambilan, cara menangani klaim yang meragukan, serta siapa yang dikontak ketika Temuin tidak dapat diakses. Gunakan langkah konfigurasi petugas dan pos di atas setelah unit kampus menyetujui ruang lingkup pilot.
+
+### Gladi bersih di staging
+
+Gunakan satu pos uji dan tiga akun uji terpisah untuk penemu, pemilik, dan petugas. Pakai barang, foto, dan identitas sintetis. [Tes Playwright pos](../e2e/officer.spec.ts) mencakup jalur serah terima. Ulangi langkahnya di ponsel agar petugas bisa mencobanya dari perangkat yang akan dipakai.
+
+| Peran | Langkah | Hasil yang dicari |
+| --- | --- | --- |
+| Penemu | Buat laporan temuan dan pilih titip di pos uji. | Laporan menunggu penerimaan oleh pos. |
+| Petugas | Terima barang ketika barang benar-benar sampai di meja pos. | Laporan berstatus disimpan di pos. |
+| Pemilik | Buat laporan kehilangan, buka kecocokan, dan ajukan klaim dengan ciri privat barang. | Klaim muncul pada daftar petugas. |
+| Petugas | Periksa bukti. Uji satu klaim yang ditolak dan satu yang disetujui. Cocokkan identitas saat pengambilan dan catat serah terima untuk klaim yang disetujui. | Klaim yang ditolak tidak bisa diambil. Klaim yang disetujui selesai setelah serah terima. |
+
+Masukkan hanya empat karakter terakhir NIM/KTP saat mencatat serah terima. Simpan catatan evaluasi menggunakan ID laporan dan klaim serta waktu perubahan status. Hindari menyalin identitas, foto barang, atau jawaban verifikasi ke luar Temuin.
+
+### Ukur hasil selama pilot
+
+Mulai dengan satu minggu uji coba. Catat jumlah barang yang diterima, klaim yang masuk, barang yang diserahkan, waktu dari pengajuan klaim sampai keputusan, serta kasus yang harus ditangani di luar aplikasi. Di akhir minggu, tinjau satu kasus selesai dan satu kasus tersendat bersama petugas sebelum menambah pos kedua.
+
 ## Peringatan keamanan
 
 - Berikan role admin **hanya** ke akun yang Anda kendalikan sendiri.

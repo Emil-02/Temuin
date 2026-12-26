@@ -49,6 +49,8 @@ Setiap hari ribuan barang hilang — dompet, ponsel, kunci, dokumen penting. Gru
 | 🧭 Timeline Status | ACTIVE → MATCH_FOUND → CLAIMED → VERIFICATION → HANDOVER → RETURNED |
 | 👮 Panel Admin | Statistik & moderasi laporan, kelola petugas & pos ([cara setup admin](docs/ADMIN_SETUP.md)) |
 | 🛡️ Pos Satpam | Petugas mencatat barang temuan, menerima titipan mahasiswa, memutuskan klaim bersama, dan mencatat serah terima (nama + 4 digit terakhir NIM/KTP) |
+
+[Panduan pilot Temuin dengan satu pos kampus](docs/ADMIN_SETUP.md#pilot-dengan-satu-pos-kampus)
 | ⚡ Submit Non-Blocking | Laporan langsung tersimpan; analisis AI & matching berjalan di background (`after()`) |
 | 🌱 Graceful Fallback | Tanpa API key AI, heuristik lokal (termasuk kamus ID→EN) tetap bekerja |
 
